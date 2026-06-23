@@ -517,7 +517,8 @@ export default function ChatPanel({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               title="צרף תמונה"
-              className={`shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-colors
+              disabled={loading}
+              className={`shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed
                 ${imageBase64
                   ? 'bg-amber-100 text-amber-600 border border-amber-300'
                   : 'bg-stone-100 text-stone-400 hover:bg-stone-200 hover:text-stone-600'}`}
@@ -532,7 +533,8 @@ export default function ChatPanel({
                 type="button"
                 onClick={toggleVoice}
                 title={isListening ? 'עצור האזנה' : 'הקלד בקול'}
-                className={`shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-colors
+                disabled={loading}
+                className={`shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed
                   ${isListening
                     ? 'bg-red-50 text-red-500 border border-red-200 animate-pulse'
                     : 'bg-stone-100 text-stone-400 hover:bg-stone-200 hover:text-stone-600'}`}
@@ -547,7 +549,13 @@ export default function ChatPanel({
             )}
             <button type="submit" disabled={(!input.trim() && !imageBase64) || loading}
               className="bg-amber-600 hover:bg-amber-700 active:bg-amber-800 disabled:opacity-40
-                         text-white rounded-xl px-3 sm:px-4 py-2.5 text-sm font-medium transition-colors shrink-0">
+                         text-white rounded-xl px-3 sm:px-4 py-2.5 text-sm font-medium transition-colors shrink-0 flex items-center gap-1.5">
+              {loading && (
+                <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
+                </svg>
+              )}
               שלח
             </button>
           </form>
