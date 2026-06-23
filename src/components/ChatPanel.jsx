@@ -236,6 +236,8 @@ export default function ChatPanel({
   isIngestMode = false,
   tab: tabProp = null, onTabChange = null,
   categories = [],
+  prefill = '',
+  onClearPrefill = null,
 }) {
   const [tabLocal, setTabLocal]             = useState('chat')
   const tab    = tabProp    ?? tabLocal
@@ -250,11 +252,19 @@ export default function ChatPanel({
   const [selectedRecipeNumber, setSelectedRecipeNumber] = useState('')
   const recognitionRef                                  = useRef(null)
   const fileInputRef                                    = useRef(null)
+  const inputRef                                        = useRef(null)
   const bottomRef                                       = useRef(null)
 
   useEffect(() => {
     if (!isIngestMode) { setSelectedCategoryId(null); setSelectedRecipeNumber('') }
   }, [isIngestMode])
+
+  useEffect(() => {
+    if (!prefill) return
+    setInput(prefill)
+    onClearPrefill?.()
+    setTimeout(() => inputRef.current?.focus(), 50)
+  }, [prefill]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleImageSelect(e) {
     const file = e.target.files?.[0]
@@ -504,6 +514,7 @@ export default function ChatPanel({
                       ? `שאל על ${currentRecipe.title}...`
                       : 'שאל את השף...'
               }
+              ref={inputRef}
               disabled={loading} autoComplete="off"
               className={`flex-1 min-w-0 border rounded-xl px-4 py-2.5 text-sm transition-colors
                          focus:outline-none focus:ring-2 disabled:opacity-50 bg-white placeholder-stone-400

@@ -276,6 +276,45 @@ function AddCategoryModal({ onClose, onSaved }) {
   )
 }
 
+/* ─── Modal: Allergy Query ─────────────────────────────────────────────── */
+function AllergyModal({ recipeName, onClose, onConfirm }) {
+  const [allergen, setAllergen] = useState('')
+
+  function submit(e) {
+    e.preventDefault()
+    if (!allergen.trim()) return
+    onConfirm(allergen.trim())
+    onClose()
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-end sm:items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl" dir="rtl">
+        <h3 className="font-bold text-stone-800 text-lg mb-1">התאמה לאלרגיות</h3>
+        <p className="text-stone-400 text-sm mb-4">השף יציע תחליפים מתאימים עבור &ldquo;{recipeName}&rdquo;</p>
+        <form onSubmit={submit} className="space-y-3">
+          <input
+            autoFocus
+            required
+            placeholder="למשל: גזר, גלוטן, חלב, ביצים..."
+            value={allergen}
+            onChange={e => setAllergen(e.target.value)}
+            className="w-full border border-stone-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-amber-400"
+          />
+          <div className="flex gap-2 pt-2">
+            <button type="button" onClick={onClose}
+              className="flex-1 border border-stone-200 rounded-xl py-2 text-sm text-stone-600 hover:bg-stone-50">ביטול</button>
+            <button type="submit" disabled={!allergen.trim()}
+              className="flex-1 bg-amber-500 hover:bg-amber-600 text-white rounded-xl py-2 text-sm font-medium disabled:opacity-50">
+              שאל את השף
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
 /* ─── Modal: Add Recipe ────────────────────────────────────────────────── */
 function AddRecipeModal({ categoryId, onClose, onSaved }) {
   const [form, setForm] = useState({ title: '', title_en: '', texture: '', cook_time: '' })
@@ -332,12 +371,14 @@ export default function App() {
   const [searchResults, setSearchResults] = useState([])
   const [showAddCat, setShowAddCat]       = useState(false)
   const [showAddRecipe, setShowAddRecipe] = useState(false)
+  const [showAllergyModal, setShowAllergyModal] = useState(false)
 
   // ── Chat ─────────────────────────────────────────────────────────────
   const [chatMessages, setChatMessages]   = useState([])
   const [chatLoading, setChatLoading]     = useState(false)
   const [chatExpanded, setChatExpanded]   = useState(false)
   const [chatOpen, setChatOpen]           = useState(false)
+  const [chatPrefill, setChatPrefill]     = useState('')
   const [isPlanningMode, setIsPlanningMode] = useState(false)
   const [isIngestMode, setIsIngestMode]   = useState(false)
   const [embeddedTab, setEmbeddedTab]     = useState('chat')
@@ -494,6 +535,45 @@ export default function App() {
     } finally {
       setChatLoading(false)
     }
+  }
+
+  // ── Smart recipe actions (action bar on RecipeDetail) ───────────────
+  function handleScaleRecipe() {
+    if (!selectedRecipe) return
+    setChatOpen(true)
+    setChatPrefill(`תחשב מחדש את הכמויות של "${selectedRecipe.title}" ל: `)
+  }
+
+  async function handleShoppingList() {
+    if (!selectedRecipe) return
+    setChatOpen(true)
+    setChatLoading(true)
+    try {
+      const res = await fetch(CHAT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${CHAT_KEY}` },
+        body: JSON.stringify({ action: 'generate_shopping_list', recipeIds: [selectedRecipe.id], userId }),
+      })
+      const data = await res.json()
+      setChatMessages(prev => [...prev, { role: 'assistant', content: data.content ?? 'שגיאה ביצירת רשימה' }])
+    } catch {
+      setChatMessages(prev => [...prev, { role: 'assistant', content: 'שגיאה בחיבור לשרת.' }])
+    } finally {
+      setChatLoading(false)
+    }
+  }
+
+  function handleCloneAdapt() {
+    if (!selectedRecipe) return
+    setShowAllergyModal(true)
+  }
+
+  function confirmAllergyQuery(allergen) {
+    setChatOpen(true)
+    sendChatMessage(
+      `יש לי רגישות ל${allergen}. מה אני יכול לשים במקום במתכון "${selectedRecipe.title}"?`,
+      selectedRecipe.id
+    )
   }
 
   // ── Event menu (Supabase-backed) ─────────────────────────────────────
@@ -782,7 +862,7 @@ export default function App() {
                 compact onBookmark={toggleBookmark} bookmarkedMsgs={bookmarkedMsgs}
                 onFetchBookmarks={fetchBookmarks} onDeleteBookmark={deleteBookmarkById}
                 isPlanningMode={isPlanningMode} isIngestMode={isIngestMode} tab={embeddedTab} onTabChange={setEmbeddedTab}
-                categories={categories} />
+                categories={categories} prefill={chatPrefill} onClearPrefill={() => setChatPrefill('')} />
             </div>
 
             {/* Fullscreen chat modal */}
@@ -846,7 +926,7 @@ export default function App() {
                       onBookmark={toggleBookmark} bookmarkedMsgs={bookmarkedMsgs}
                       onFetchBookmarks={fetchBookmarks} onDeleteBookmark={deleteBookmarkById}
                       isPlanningMode={isPlanningMode} isIngestMode={isIngestMode} tab={embeddedTab} onTabChange={setEmbeddedTab}
-                      categories={categories} />
+                      categories={categories} prefill={chatPrefill} onClearPrefill={() => setChatPrefill('')} />
                   </div>
                 </div>
               </div>
@@ -872,7 +952,10 @@ export default function App() {
             }}
             eventIds={eventIds} onToggleEvent={toggleEvent}
             onDeleteRecipe={deleteRecipe}
-            onUpdateRecipeNumber={updateRecipeNumber} />
+            onUpdateRecipeNumber={updateRecipeNumber}
+            onScaleRecipe={handleScaleRecipe}
+            onShoppingList={handleShoppingList}
+            onCloneAdapt={handleCloneAdapt} />
         )}
 
         {/* Event Menu */}
@@ -896,6 +979,13 @@ export default function App() {
           onClose={() => setShowAddRecipe(false)}
           onSaved={() => loadRecipesForCat(selectedCat.id)} />
       )}
+      {showAllergyModal && selectedRecipe && (
+        <AllergyModal
+          recipeName={selectedRecipe.title}
+          onClose={() => setShowAllergyModal(false)}
+          onConfirm={confirmAllergyQuery}
+        />
+      )}
 
       {/* ── Chat Help Modal ── */}
       {showChatHelp && (
@@ -917,6 +1007,11 @@ export default function App() {
                   icon: '📖',
                   title: 'מתכון פעיל',
                   desc: 'כשנמצאים בדף מתכון ספציפי, לחץ על שמו בתחתית הצ׳אט. השף יקבל את כל הפרטים — רכיבים, שלבים, כמויות — ויוכל לענות ספציפית.',
+                  sub: [
+                    { icon: '🔢', title: 'הכפלת כמויות', desc: 'בקשו מהצ׳אט להכפיל כמויות לכל מספר סועדים, או השתמשו בכפתור במתכון.' },
+                    { icon: '🛒', title: 'רשימת קניות', desc: 'הפיקו רשימת קניות חכמה שמחברת כמויות ומסודרת לפי מחלקות סופר.' },
+                    { icon: '🧬', title: 'התאמה לאלרגיות', desc: 'השף יציע תחליפים ספציפיים לרכיבים הבעייתיים — בלי לשנות את המתכון המקורי.' },
+                  ],
                 },
                 {
                   icon: '🗓',
@@ -929,12 +1024,27 @@ export default function App() {
                   desc: 'לחץ "הוספה", בחר קטגוריה ומספר מנה, ואז שלח טקסט מתכון, תמונה, או הקלט בקול. השף יחלץ את הנתונים ויוסיף למאגר אוטומטית.',
                 },
               ].map(item => (
-                <div key={item.title} className="flex gap-3 p-3 bg-stone-50 rounded-xl">
-                  <span className="text-2xl shrink-0 mt-0.5">{item.icon}</span>
-                  <div>
-                    <div className="font-semibold text-stone-800 text-sm mb-0.5">{item.title}</div>
-                    <div className="text-stone-500 text-xs leading-relaxed">{item.desc}</div>
+                <div key={item.title}>
+                  <div className="flex gap-3 p-3 bg-stone-50 rounded-xl">
+                    <span className="text-2xl shrink-0 mt-0.5">{item.icon}</span>
+                    <div>
+                      <div className="font-semibold text-stone-800 text-sm mb-0.5">{item.title}</div>
+                      <div className="text-stone-500 text-xs leading-relaxed">{item.desc}</div>
+                    </div>
                   </div>
+                  {item.sub && (
+                    <div className="mr-5 mt-1.5 space-y-1.5">
+                      {item.sub.map(s => (
+                        <div key={s.title} className="flex gap-2.5 p-2.5 bg-amber-50/60 border border-amber-100 rounded-xl">
+                          <span className="text-base shrink-0 mt-0.5">{s.icon}</span>
+                          <div>
+                            <div className="font-semibold text-stone-700 text-xs mb-0.5">{s.title}</div>
+                            <div className="text-stone-400 text-[11px] leading-relaxed">{s.desc}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -959,6 +1069,8 @@ export default function App() {
         isIngestMode={isIngestMode}
         onToggleIngest={toggleIngest}
         categories={categories}
+        prefill={chatPrefill}
+        onClearPrefill={() => setChatPrefill('')}
       />
     </div>
   )

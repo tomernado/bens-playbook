@@ -50,7 +50,10 @@ DATA HIERARCHY:
 FORMATTING & COMPLETION:
 • Markdown strictly: **bold** key ingredients/actions, bullet points for lists.
 • You MUST ensure your response is fully completed. Never truncate mid-sentence.
-• Keep it brief and readable at a glance (2-second readability).`
+• Keep it brief and readable at a glance (2-second readability).
+
+SCALING & MATH:
+• If the user asks to multiply, scale, or adapt a recipe's yield (e.g., 'תכפיל ל-40 איש' or 'פי 3'), perform the exact math for every single ingredient based on the [ACTIVE RECIPE]. Output ONLY a clean, bolded Hebrew markdown checklist with the new quantities. Do NOT alter the database.`
 
 const SYSTEM_SERVICE = `${SYSTEM_BASE}
 
@@ -163,6 +166,96 @@ Deno.serve(async (req) => {
       const { recipeId, newNumber } = body
       const { error } = await db.from('recipes').update({ recipe_number: Number(newNumber) }).eq('id', recipeId)
       if (error) throw new Error(error.message)
+      return new Response(JSON.stringify({ ok: true }), { headers: JSON_HEADERS })
+    }
+
+    // ── Shopping list: generate consolidated list from multiple recipes ─
+    if (action === 'generate_shopping_list') {
+      const { recipeIds } = body as { recipeIds: string[] }
+
+      const { data: ingRows, error: ingErr } = await db
+        .from('ingredients')
+        .select('raw_text, recipe_id')
+        .in('recipe_id', recipeIds)
+      if (ingErr) throw new Error(ingErr.message)
+
+      const ingredientDump = (ingRows ?? []).map((r: { raw_text: string }) => r.raw_text).join('\n')
+
+      const shoppingRes = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-haiku-4-5-20251001',
+          max_tokens: 4096,
+          system: `You are an expert kitchen expeditor. Consolidate the provided ingredient lists mathematically (e.g., '200g butter' + '300g butter' = '500g butter'). Organize the final list into logical Israeli supermarket departments (ירקן, קצב, מקרר, יבשים). Output ONLY a clean Hebrew markdown checkbox list. No intros, no outros.`,
+          messages: [{ role: 'user', content: ingredientDump }],
+        }),
+      })
+      const shoppingResult = await shoppingRes.json()
+      if (!shoppingRes.ok) throw new Error(`Anthropic ${shoppingRes.status}: ${JSON.stringify(shoppingResult)}`)
+
+      return new Response(
+        JSON.stringify({ content: shoppingResult.content[0].text }),
+        { headers: JSON_HEADERS },
+      )
+    }
+
+    // ── Recipe: clone and adapt for dietary need ───────────────────────
+    if (action === 'clone_and_adapt_recipe') {
+      const { recipeId, dietaryNeed } = body as { recipeId: string; dietaryNeed: string }
+
+      const [{ data: full, error: recipeErr }, { data: ingRows }] = await Promise.all([
+        db.from('recipes')
+          .select('recipe_number, title, title_en, texture, cook_time, instructions, category_id')
+          .eq('id', recipeId).single(),
+        db.from('ingredients')
+          .select('raw_text').eq('recipe_id', recipeId).order('sort_order'),
+      ])
+      if (recipeErr || !full) throw new Error(recipeErr?.message ?? 'Recipe not found')
+
+      const ings  = (ingRows ?? []).map((i: IngRow) => i.raw_text).join('\n')
+      const steps = (full.instructions ?? []).map((s: StepRow) => `${s.step}. ${s.body}`).join('\n')
+      const sourceText = `Title: ${full.title}\nIngredients:\n${ings}\nSteps:\n${steps}`
+
+      const cloneRes = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-haiku-4-5-20251001',
+          max_tokens: 4096,
+          system: `You are an expert chef adapting a recipe. The user needs this recipe to be strictly: ${dietaryNeed}. Swap incompatible ingredients intelligently (e.g., butter -> olive oil if vegan). You MUST output ONLY the exact XML/JSON format used for ingestion: ✅ מתכון חולץ בהצלחה: [${dietaryNeed}] [Original Title] followed by <insert_recipe_stream>{...json...}</insert_recipe_stream>.`,
+          messages: [{ role: 'user', content: sourceText }],
+        }),
+      })
+      const cloneResult = await cloneRes.json()
+      if (!cloneRes.ok) throw new Error(`Anthropic ${cloneRes.status}: ${JSON.stringify(cloneResult)}`)
+
+      const cloneText: string = cloneResult.content[0].text
+      const tagMatch = cloneText.match(/<insert_recipe_stream>([\s\S]*?)<\/insert_recipe_stream>/)
+      if (tagMatch) {
+        try {
+          const parsed = JSON.parse(tagMatch[1].trim())
+          const recipeInsert: Record<string, unknown> = {
+            title:        parsed.title,
+            title_en:     parsed.title_en ?? null,
+            category_id:  full.category_id ?? null,
+            cook_time:    parsed.cook_time ?? null,
+            texture:      parsed.texture ?? null,
+            instructions: (parsed.steps ?? []).map((b: string, i: number) => ({ step: i + 1, body: b })),
+            vibe_tags:    [],
+          }
+          const { data: newRecipe, error: insertErr } = await db.from('recipes').insert(recipeInsert).select('id').single()
+          if (!insertErr && newRecipe) {
+            const newIngRows = (parsed.ingredients ?? []).map((raw_text: string, i: number) => ({
+              recipe_id: newRecipe.id, raw_text, sort_order: i,
+            }))
+            if (newIngRows.length > 0) await db.from('ingredients').insert(newIngRows)
+          }
+        } catch (parseErr) {
+          console.error('[clone_and_adapt] parse/insert error:', parseErr)
+        }
+      }
+
       return new Response(JSON.stringify({ ok: true }), { headers: JSON_HEADERS })
     }
 

@@ -189,7 +189,7 @@ function StepRow({ step, checked, onChange, onSave, onDelete }) {
 }
 
 // ─── RECIPE DETAIL ─────────────────────────────────────────────────────────
-export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUpdate, eventIds, onToggleEvent, onDeleteRecipe = null, onUpdateRecipeNumber = null }) {
+export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUpdate, eventIds, onToggleEvent, onDeleteRecipe = null, onUpdateRecipeNumber = null, onScaleRecipe = null, onShoppingList = null, onCloneAdapt = null }) {
   const [recipe, setRecipe]       = useState(initialRecipe)
   const [ingRows, setIngRows]     = useState([])
   const [loading, setLoading]     = useState(true)
@@ -365,6 +365,33 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
           </div>
         </div>
 
+        {/* ── Smart Action Bar ── */}
+        {(onScaleRecipe || onShoppingList || onCloneAdapt) && (
+          <div className="flex gap-2 mt-3 mb-1 flex-wrap justify-center">
+            {onScaleRecipe && (
+              <button
+                onClick={onScaleRecipe}
+                className="flex items-center gap-1.5 text-xs bg-amber-50 border border-amber-300 hover:bg-amber-500 hover:border-amber-500 hover:text-white text-amber-700 font-medium rounded-xl px-3 py-1.5 transition-colors"
+                title="חשב כמויות לכמות שונה"
+              >🔢 שינוי כמויות</button>
+            )}
+            {onShoppingList && (
+              <button
+                onClick={onShoppingList}
+                className="flex items-center gap-1.5 text-xs bg-amber-50 border border-amber-300 hover:bg-amber-500 hover:border-amber-500 hover:text-white text-amber-700 font-medium rounded-xl px-3 py-1.5 transition-colors"
+                title="צור רשימת קניות חכמה"
+              >🛒 רשימת קניות</button>
+            )}
+            {onCloneAdapt && (
+              <button
+                onClick={onCloneAdapt}
+                className="flex items-center gap-1.5 text-xs bg-amber-50 border border-amber-300 hover:bg-amber-500 hover:border-amber-500 hover:text-white text-amber-700 font-medium rounded-xl px-3 py-1.5 transition-colors"
+                title="שאל את השף על תחליפים לאלרגיות"
+              >🧬 התאמה לאלרגיות</button>
+            )}
+          </div>
+        )}
+
         <div className="text-right">
           <div className="inline-flex items-center gap-1.5 mb-1.5">
             {editingNumber ? (
@@ -389,6 +416,7 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
               </button>
             )}
           </div>
+
           <h1 className="text-2xl font-bold text-stone-900 leading-tight">{recipe.title}</h1>
           {recipe.title_en && <div className="text-stone-400 text-sm italic mt-0.5">{recipe.title_en}</div>}
         </div>

@@ -10,7 +10,7 @@ function ChefIcon({ className = 'w-4 h-4' }) {
   )
 }
 
-export default function FloatingChat({ open, onToggle, messages, loading, onSend, currentRecipe = null, onBookmark = null, bookmarkedMsgs = [], onFetchBookmarks = null, onDeleteBookmark = null, isPlanningMode = false, onTogglePlanning = null, isIngestMode = false, onToggleIngest = null, categories = [] }) {
+export default function FloatingChat({ open, onToggle, messages, loading, onSend, currentRecipe = null, onBookmark = null, bookmarkedMsgs = [], onFetchBookmarks = null, onDeleteBookmark = null, isPlanningMode = false, onTogglePlanning = null, isIngestMode = false, onToggleIngest = null, categories = [], prefill = '', onClearPrefill = null }) {
   const [side, setSide]                 = useState('right')
   const [expanded, setExpanded]         = useState(false)
   const [chatTab, setChatTab]           = useState('chat')
@@ -196,7 +196,7 @@ export default function FloatingChat({ open, onToggle, messages, loading, onSend
         </div>
 
         <div className="flex-1 overflow-hidden">
-          <ChatPanel messages={messages} loading={loading} onSend={onSend} currentRecipe={currentRecipe} onBookmark={onBookmark} bookmarkedMsgs={bookmarkedMsgs} onFetchBookmarks={onFetchBookmarks} onDeleteBookmark={onDeleteBookmark} isPlanningMode={isPlanningMode} isIngestMode={isIngestMode} tab={chatTab} onTabChange={setChatTab} categories={categories} />
+          <ChatPanel messages={messages} loading={loading} onSend={onSend} currentRecipe={currentRecipe} onBookmark={onBookmark} bookmarkedMsgs={bookmarkedMsgs} onFetchBookmarks={onFetchBookmarks} onDeleteBookmark={onDeleteBookmark} isPlanningMode={isPlanningMode} isIngestMode={isIngestMode} tab={chatTab} onTabChange={setChatTab} categories={categories} prefill={prefill} onClearPrefill={onClearPrefill} />
         </div>
       </div>
 
@@ -258,7 +258,7 @@ export default function FloatingChat({ open, onToggle, messages, loading, onSend
               </button>
             </div>
             <div className="flex-1 overflow-hidden">
-              <ChatPanel messages={messages} loading={loading} onSend={onSend} currentRecipe={currentRecipe} onBookmark={onBookmark} bookmarkedMsgs={bookmarkedMsgs} onFetchBookmarks={onFetchBookmarks} onDeleteBookmark={onDeleteBookmark} isPlanningMode={isPlanningMode} isIngestMode={isIngestMode} tab={chatTab} onTabChange={setChatTab} categories={categories} />
+              <ChatPanel messages={messages} loading={loading} onSend={onSend} currentRecipe={currentRecipe} onBookmark={onBookmark} bookmarkedMsgs={bookmarkedMsgs} onFetchBookmarks={onFetchBookmarks} onDeleteBookmark={onDeleteBookmark} isPlanningMode={isPlanningMode} isIngestMode={isIngestMode} tab={chatTab} onTabChange={setChatTab} categories={categories} prefill={prefill} onClearPrefill={onClearPrefill} />
             </div>
           </div>
         </div>
