@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { StarIcon, BackButton } from './ui'
+import ScalePanel from './ScalePanel'
+import { scaleQty, scaleText, findYield } from '../lib/scale'
 
 // ─── Unit recognition ──────────────────────────────────────────────────────
 // Ordered longest-first to prevent partial matches in alternation
@@ -12,11 +14,11 @@ const UNITS_PAT = [
 
 // qty at END:   "שמן זית 3 כפות"
 const QTY_END_RE = new RegExp(
-  `\\s+(\\d[\\d./\\-]*(?:\\s*-\\s*\\d+)?)\\s*(${UNITS_PAT})\\.?\\s*$`, 'u'
+  `\\s+(\\d[\\d,./\\-]*(?:\\s*-\\s*\\d+)?)\\s*(${UNITS_PAT})\\.?\\s*$`, 'u'
 )
 // qty at START: "3 כפות שמן זית"
 const QTY_START_RE = new RegExp(
-  `^(\\d[\\d./\\-]*(?:\\s*-\\s*\\d+)?)\\s*(${UNITS_PAT})\\.?\\s+`, 'u'
+  `^(\\d[\\d,./\\-]*(?:\\s*-\\s*\\d+)?)\\s*(${UNITS_PAT})\\.?\\s+`, 'u'
 )
 
 function parseIngLine(raw) {
@@ -64,7 +66,7 @@ function textToSteps(text) {
 const INPUT = 'w-full bg-white/[0.03] border border-white/10 rounded-lg px-4 py-2.5 text-sm text-cream placeholder-zinc-600 text-right focus:outline-none focus:border-olive focus:ring-2 focus:ring-olive/20'
 
 // ─── Ingredient DB Row ─────────────────────────────────────────────────────
-function IngredientDBRow({ ing, checkedMap, onCheckChange, onSave, onDelete }) {
+function IngredientDBRow({ ing, checkedMap, onCheckChange, onSave, onDelete, factor = 1 }) {
   const [editing, setEditing] = useState(!!ing._isNew)
   const [val, setVal] = useState(ing.raw_text || '')
   const ref = useRef(null)
@@ -123,11 +125,18 @@ function IngredientDBRow({ ing, checkedMap, onCheckChange, onSave, onDelete }) {
               <span className={`flex-1 text-sm leading-snug text-right transition-all ${checked ? 'line-through text-zinc-600' : 'text-zinc-200 font-light'}`}>
                 {item.name}
               </span>
-              {item.qty && (
-                <span className={`shrink-0 text-xs tabular-nums tracking-wide ${checked ? 'text-zinc-600' : 'text-olive-light'}`}>
-                  {item.qty}
-                </span>
-              )}
+              {item.qty && (() => {
+                const shown = scaleQty(item.qty, factor)
+                const changed = factor !== 1 && shown !== item.qty
+                return (
+                  <span className="shrink-0 text-left leading-tight">
+                    <span className={`block text-xs tabular-nums tracking-wide ${checked ? 'text-zinc-600' : changed ? 'text-cream font-medium' : 'text-olive-light'}`}>
+                      {shown}
+                    </span>
+                    {changed && <span className="block text-[10px] text-zinc-600 tabular-nums">במקור {item.qty}</span>}
+                  </span>
+                )
+              })()}
             </label>
           )
         })
@@ -137,7 +146,7 @@ function IngredientDBRow({ ing, checkedMap, onCheckChange, onSave, onDelete }) {
 }
 
 // ─── Step Row ──────────────────────────────────────────────────────────────
-function StepRow({ step, checked, onChange, onSave, onDelete }) {
+function StepRow({ step, checked, onChange, onSave, onDelete, factor = 1 }) {
   const [editing, setEditing] = useState(!step.body)
   const [title, setTitle] = useState(step.title || '')
   const [body, setBody] = useState(step.body || '')
@@ -179,7 +188,11 @@ function StepRow({ step, checked, onChange, onSave, onDelete }) {
       </div>
       <div className="flex-1 text-right min-w-0">
         {step.title && <div className={`font-display text-base mb-1 ${checked ? 'text-zinc-500' : 'text-cream'}`}>{step.title}</div>}
-        <p className={`text-sm sm:text-[15px] leading-relaxed font-light ${checked ? 'text-zinc-500' : 'text-zinc-300'}`}>{step.body}</p>
+        <p className={`text-sm sm:text-[15px] leading-relaxed font-light ${checked ? 'text-zinc-500' : 'text-zinc-300'}`}>
+          {scaleText(step.body, factor).map((part, i) => part.scaled
+            ? <span key={i} title={`במקור ${part.orig}`} className={`font-medium ${checked ? '' : 'text-cream border-b border-olive/60'}`}>{part.text}</span>
+            : <span key={i}>{part.text}</span>)}
+        </p>
       </div>
       <div className="shrink-0 flex flex-col gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity pt-0.5">
         <button onClick={() => setEditing(true)} className="text-zinc-500 hover:text-olive-light text-sm p-1 touch-manipulation">✏</button>
@@ -233,6 +246,8 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
     setCheckedStep({})
     setEditingMeta(false)
     setBulkEdit(false)
+    setScaleMode(null)
+    setScaleOpen(false)
     setLoading(true)
     supabase.from('ingredients').select('*').eq('recipe_id', initialRecipe.id).order('sort_order')
       .then(({ data }) => { setIngRows(data || []); setLoading(false) })
@@ -244,6 +259,19 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
   const doneIng  = Object.values(checkedIng).filter(Boolean).length
   const doneStep = Object.values(checkedStep).filter(Boolean).length
   const inEvent  = eventIds?.includes(recipe.id)
+
+  // ── Scaling (by wanted final output) ──────────────────────────────────
+  const [scaleOpen, setScaleOpen] = useState(false)
+  const [scaleMode, setScaleMode] = useState(null) // { factor, label } | null
+  const factor    = scaleMode?.factor ?? 1
+  const yieldInfo = useMemo(() => findYield(steps), [steps])
+
+  async function saveYield(text) {
+    const newSteps = [...steps, { step: steps.length + 1, title: 'תפוקה', body: text }]
+    const { data, error } = await supabase.from('recipes').update({ instructions: newSteps }).eq('id', recipe.id).select().single()
+    if (error) { console.error('[saveYield]', error); alert('שגיאה בשמירת התפוקה'); return }
+    if (data) { setRecipe(data); onRecipeUpdate?.(data) }
+  }
 
   // ── Meta save ──────────────────────────────────────────────────────────
   function openMeta() {
@@ -344,7 +372,7 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
       <div className="mb-8">
         <div className="flex items-center justify-between mb-8">
           <BackButton onClick={onBack} />
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 whitespace-nowrap">
             <button
               onClick={() => onToggleEvent?.(recipe.id)}
               className={`flex items-center gap-1.5 text-[11px] tracking-wider rounded-full px-3.5 py-1.5 border transition-all touch-manipulation
@@ -352,9 +380,14 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
               title={inEvent ? 'הסר מהשמורים' : 'שמור מתכון'}
             ><StarIcon filled={inEvent} className="w-3.5 h-3.5" /><span className="hidden sm:inline">{inEvent ? 'שמור' : 'שמירה'}</span></button>
             <button
+              onClick={() => setScaleOpen(o => !o)}
+              className={`text-[11px] tracking-wider border px-3.5 py-1.5 rounded-full transition-colors
+                ${scaleOpen || scaleMode ? 'border-olive/60 text-olive-light bg-olive/10' : 'border-white/10 text-zinc-400 hover:text-cream hover:border-olive/60'}`}
+            ><span className="sm:hidden">כמויות</span><span className="hidden sm:inline">חישוב כמויות</span></button>
+            <button
               onClick={openMeta}
               className="text-[11px] tracking-wider border border-white/10 text-zinc-400 hover:text-cream hover:border-olive/60 px-3.5 py-1.5 rounded-full transition-colors"
-            >עריכת פרטים</button>
+            ><span className="sm:hidden">עריכה</span><span className="hidden sm:inline">עריכת פרטים</span></button>
             {onDeleteRecipe && (
               <button
                 onClick={() => setShowDeleteConfirm(true)}
@@ -438,6 +471,20 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
           </div>
         </div>
 
+        {scaleOpen && (
+          <ScalePanel key={recipe.id} yieldInfo={yieldInfo} mode={scaleMode}
+            onChange={setScaleMode} onClose={() => setScaleOpen(false)} onSaveYield={saveYield} />
+        )}
+
+        {scaleMode && (
+          <div className="mt-5 max-w-2xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-full border border-olive/40 bg-olive/10 px-5 py-2.5 text-center">
+            <span className="text-cream text-sm">מחושב ל{scaleMode.label.startsWith('פי') || scaleMode.label.startsWith('חצי') ? '' : '־'}<span className="font-medium">{scaleMode.label}</span></span>
+            <span className="text-olive-light text-xs">(פי {Number(factor.toFixed(2))})</span>
+            <span className="text-zinc-500 text-[11px]">זמנים וטמפרטורות לא משתנים</span>
+            <button onClick={() => setScaleMode(null)} className="text-zinc-400 hover:text-red-400 text-xs underline underline-offset-4">ביטול</button>
+          </div>
+        )}
+
         {recipe.texture && (
           <p className="mt-6 max-w-2xl mx-auto text-center text-zinc-400 text-sm sm:text-[15px] font-light leading-relaxed italic">
             “{recipe.texture}”
@@ -513,7 +560,7 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
                         </div>
                       )}
                       {rows.map(ing => (
-                        <IngredientDBRow key={ing.id} ing={ing} checkedMap={checkedIng}
+                        <IngredientDBRow key={ing.id} ing={ing} checkedMap={checkedIng} factor={factor}
                           onCheckChange={key => setCheckedIng(p => ({ ...p, [key]: !p[key] }))}
                           onSave={t => saveIngRow(ing.id, t)}
                           onDelete={() => deleteIngRow(ing.id)} />
@@ -564,7 +611,7 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
             <div className="px-4 sm:px-6 py-4">
               {steps.length === 0 && <p className="text-zinc-500 text-sm text-center py-4">אין שלבים — לחץ להוסיף.</p>}
               {steps.map((step, idx) => (
-                <StepRow key={idx} step={step} checked={!!checkedStep[idx]}
+                <StepRow key={idx} step={step} checked={!!checkedStep[idx]} factor={factor}
                   onChange={() => setCheckedStep(p => ({ ...p, [idx]: !p[idx] }))}
                   onSave={u => saveStep(idx, u)}
                   onDelete={() => deleteStep(idx)} />
