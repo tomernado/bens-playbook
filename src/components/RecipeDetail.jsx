@@ -197,8 +197,8 @@ function StepRow({ step, checked, onChange, onSave, onDelete, factor = 1, notes 
         </p>
         {notes.length > 0 && !checked && (
           <div className="mt-2 space-y-1.5">
-            {notes.map((n, i) => (
-              <p key={i} className={`text-[12.5px] leading-relaxed rounded-lg px-3 py-2 border ${n.kind === 'recipe' ? 'border-olive/40 bg-olive/10 text-cream' : 'border-white/[0.07] bg-white/[0.02] text-zinc-400'}`}>
+            {notes.map(n => (
+              <p key={n.text} className={`text-[12.5px] leading-relaxed rounded-lg px-3 py-2 border ${n.kind === 'recipe' ? 'border-olive/40 bg-olive/10 text-cream' : 'border-white/[0.07] bg-white/[0.02] text-zinc-400'}`}>
                 <span className="ml-1">{n.kind === 'recipe' ? '💡' : '👨‍🍳'}</span>{n.text}
               </p>
             ))}
