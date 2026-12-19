@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { StarIcon, BackButton } from './ui'
 
 // ─── Unit recognition ──────────────────────────────────────────────────────
 // Ordered longest-first to prevent partial matches in alternation
@@ -60,7 +61,7 @@ function textToSteps(text) {
 }
 
 // ─── Shared input class ────────────────────────────────────────────────────
-const INPUT = 'w-full border border-stone-200 rounded-xl px-4 py-2.5 text-sm text-right focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100'
+const INPUT = 'w-full bg-white/[0.03] border border-white/10 rounded-lg px-4 py-2.5 text-sm text-cream placeholder-zinc-600 text-right focus:outline-none focus:border-olive focus:ring-2 focus:ring-olive/20'
 
 // ─── Ingredient DB Row ─────────────────────────────────────────────────────
 function IngredientDBRow({ ing, checkedMap, onCheckChange, onSave, onDelete }) {
@@ -81,7 +82,7 @@ function IngredientDBRow({ ing, checkedMap, onCheckChange, onSave, onDelete }) {
 
   if (editing) {
     return (
-      <div className="py-2 border-b border-stone-100 last:border-0">
+      <div className="py-2 border-b border-white/[0.06] last:border-0">
         <textarea
           ref={ref}
           value={val}
@@ -89,13 +90,13 @@ function IngredientDBRow({ ing, checkedMap, onCheckChange, onSave, onDelete }) {
           onKeyDown={e => { if (e.key === 'Escape') { setEditing(false); setVal(ing.raw_text || '') } }}
           rows={2} dir="rtl"
           placeholder="שם רכיב + כמות, ניתן להפריד בפסיקים"
-          className="w-full border border-amber-300 rounded-xl px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-amber-200 resize-none"
+          className="w-full bg-white/[0.03] border border-olive/50 rounded-lg px-3 py-2 text-sm text-cream text-right focus:outline-none focus:ring-2 focus:ring-olive/20 resize-none"
         />
         <div className="flex gap-2 mt-1.5">
           <button onClick={() => { setEditing(false); setVal(ing.raw_text || '') }}
-            className="text-xs text-stone-400 hover:text-stone-600 px-2 py-1 rounded-lg">ביטול</button>
+            className="text-xs text-zinc-500 hover:text-zinc-300 px-2 py-1 rounded-lg">ביטול</button>
           <button onClick={save}
-            className="text-xs bg-amber-500 hover:bg-amber-600 text-white rounded-lg px-3 py-1 font-medium">שמור</button>
+            className="text-xs btn-olive rounded-full px-4 py-1 font-medium">שמור</button>
         </div>
       </div>
     )
@@ -105,25 +106,25 @@ function IngredientDBRow({ ing, checkedMap, onCheckChange, onSave, onDelete }) {
     <div className="group relative">
       <div className="absolute left-0 top-1 flex gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-10">
         <button onClick={() => setEditing(true)}
-          className="text-stone-400 hover:text-amber-500 text-sm p-1 touch-manipulation">✏</button>
+          className="text-zinc-500 hover:text-olive-light text-sm p-1 touch-manipulation">✏</button>
         <button onClick={onDelete}
-          className="text-stone-400 hover:text-red-400 text-sm font-bold p-1 touch-manipulation">×</button>
+          className="text-zinc-500 hover:text-red-400 text-sm font-bold p-1 touch-manipulation">×</button>
       </div>
       {items.length === 0 ? (
-        <div className="py-2 text-stone-300 text-sm text-right italic border-b border-stone-100">{ing.raw_text || '(ריק)'}</div>
+        <div className="py-2 text-zinc-600 text-sm text-right italic border-b border-white/[0.06]">{ing.raw_text || '(ריק)'}</div>
       ) : (
         items.map((item, i) => {
           const key = `${ing.id}-${i}`
           const checked = !!checkedMap[key]
           return (
-            <label key={key} className="flex items-baseline gap-3 py-2 cursor-pointer border-b border-stone-100 last:border-0 pr-6">
+            <label key={key} className="flex items-baseline gap-3 py-2.5 cursor-pointer border-b border-white/[0.05] last:border-0 pl-12">
               <input type="checkbox" checked={checked} onChange={() => onCheckChange(key)}
-                className="mt-1 shrink-0 accent-amber-500 w-4 h-4 touch-manipulation" />
-              <span className={`flex-1 text-sm leading-snug text-right transition-all ${checked ? 'line-through text-stone-300' : 'text-stone-700'}`}>
+                className="mt-1 shrink-0 accent-[#728240] w-3.5 h-3.5 touch-manipulation" />
+              <span className={`flex-1 text-sm leading-snug text-right transition-all ${checked ? 'line-through text-zinc-600' : 'text-zinc-200 font-light'}`}>
                 {item.name}
               </span>
               {item.qty && (
-                <span className={`shrink-0 text-xs font-mono font-semibold rounded-lg px-2 py-0.5 ${checked ? 'bg-stone-100 text-stone-300' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+                <span className={`shrink-0 text-xs tabular-nums tracking-wide ${checked ? 'text-zinc-600' : 'text-olive-light'}`}>
                   {item.qty}
                 </span>
               )}
@@ -150,39 +151,39 @@ function StepRow({ step, checked, onChange, onSave, onDelete }) {
 
   if (editing) {
     return (
-      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-2">
+      <div className="bg-olive/[0.06] border border-olive/30 rounded-lg p-4 mb-2">
         <div className="flex items-center gap-2 mb-3">
-          <span className="w-7 h-7 rounded-full bg-amber-500 text-white text-xs flex items-center justify-center font-bold shrink-0">{step.step}</span>
+          <span className="font-display text-olive-light text-2xl leading-none shrink-0">{String(step.step).padStart(2, '0')}</span>
           <input value={title} onChange={e => setTitle(e.target.value)}
             placeholder="כותרת שלב (אופציונלי)" dir="rtl"
-            className="flex-1 border border-amber-200 rounded-lg px-3 py-1.5 text-sm text-right focus:outline-none focus:border-amber-400" />
+            className="flex-1 bg-white/[0.03] border border-olive/35 rounded-lg px-3 py-1.5 text-sm text-cream text-right focus:outline-none focus:border-olive" />
         </div>
         <textarea value={body} onChange={e => setBody(e.target.value)}
           autoFocus={!step.body} rows={4} dir="rtl" placeholder="תוכן השלב..."
-          className="w-full border border-amber-200 rounded-lg px-3 py-2 text-sm text-right focus:outline-none focus:border-amber-400 resize-none" />
+          className="w-full bg-white/[0.03] border border-olive/35 rounded-lg px-3 py-2 text-sm text-cream text-right focus:outline-none focus:border-olive resize-none" />
         <div className="flex gap-2 mt-3">
           <button onClick={() => { setEditing(false); setTitle(step.title || ''); setBody(step.body || '') }}
-            className="text-xs text-stone-500 hover:text-stone-700 px-2 py-1 rounded-lg">ביטול</button>
+            className="text-xs text-zinc-400 hover:text-zinc-200 px-2 py-1 rounded-lg">ביטול</button>
           <button onClick={save}
-            className="text-xs bg-amber-500 hover:bg-amber-600 text-white rounded-lg px-3 py-1.5 font-medium">שמור שלב</button>
+            className="text-xs btn-olive rounded-full px-4 py-1.5 font-medium">שמור שלב</button>
         </div>
       </div>
     )
   }
 
   return (
-    <div className={`flex gap-3 p-3 rounded-xl transition-all duration-200 mb-2 group ${checked ? 'bg-stone-50 opacity-50' : 'bg-white border border-stone-100 shadow-sm hover:shadow'}`}>
+    <div className={`flex gap-4 py-4 px-2 transition-all duration-200 group border-b border-white/[0.05] last:border-0 ${checked ? 'opacity-40' : ''}`}>
       <div className="shrink-0 flex flex-col items-center gap-1.5 mt-0.5">
-        <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${checked ? 'bg-stone-200 text-stone-400' : 'bg-amber-500 text-white'}`}>{step.step}</span>
-        <input type="checkbox" checked={checked} onChange={onChange} className="accent-amber-500 w-4 h-4 touch-manipulation" />
+        <span className={`font-display text-2xl leading-none tabular-nums ${checked ? 'text-zinc-600' : 'text-olive-light'}`}>{String(step.step).padStart(2, '0')}</span>
+        <input type="checkbox" checked={checked} onChange={onChange} className="accent-[#728240] w-3.5 h-3.5 mt-1 touch-manipulation" />
       </div>
       <div className="flex-1 text-right min-w-0">
-        {step.title && <div className={`font-semibold text-sm mb-1 ${checked ? 'text-stone-400' : 'text-stone-800'}`}>{step.title}</div>}
-        <p className={`text-sm leading-relaxed ${checked ? 'text-stone-400' : 'text-stone-600'}`}>{step.body}</p>
+        {step.title && <div className={`font-display text-base mb-1 ${checked ? 'text-zinc-500' : 'text-cream'}`}>{step.title}</div>}
+        <p className={`text-sm sm:text-[15px] leading-relaxed font-light ${checked ? 'text-zinc-500' : 'text-zinc-300'}`}>{step.body}</p>
       </div>
       <div className="shrink-0 flex flex-col gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity pt-0.5">
-        <button onClick={() => setEditing(true)} className="text-stone-400 hover:text-amber-600 text-sm p-1 touch-manipulation">✏</button>
-        <button onClick={onDelete} className="text-stone-300 hover:text-red-400 text-sm font-bold p-1 touch-manipulation">×</button>
+        <button onClick={() => setEditing(true)} className="text-zinc-500 hover:text-olive-light text-sm p-1 touch-manipulation">✏</button>
+        <button onClick={onDelete} className="text-zinc-600 hover:text-red-400 text-sm font-bold p-1 touch-manipulation">×</button>
       </div>
     </div>
   )
@@ -340,28 +341,27 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
     <div dir="rtl">
 
       {/* ── Header ── */}
-      <div className="mb-6">
-        <div className="flex items-center justify-between mb-4">
-          <button onClick={onBack} className="text-stone-400 hover:text-amber-600 text-sm flex items-center gap-1 transition-colors touch-manipulation">
-            → חזרה
-          </button>
+      <div className="mb-8">
+        <div className="flex items-center justify-between mb-8">
+          <BackButton onClick={onBack} />
           <div className="flex items-center gap-2">
             <button
               onClick={() => onToggleEvent?.(recipe.id)}
-              className={`text-2xl touch-manipulation transition-all leading-none ${inEvent ? 'opacity-100 drop-shadow-sm' : 'opacity-25 hover:opacity-70'}`}
-              title={inEvent ? 'הסר מתפריט אירוע' : 'הוסף לתפריט אירוע'}
-            >{inEvent ? '⭐' : '☆'}</button>
+              className={`flex items-center gap-1.5 text-[11px] tracking-wider rounded-full px-3.5 py-1.5 border transition-all touch-manipulation
+                ${inEvent ? 'border-gold/50 text-gold bg-gold/5' : 'border-white/10 text-zinc-400 hover:text-gold hover:border-gold/40'}`}
+              title={inEvent ? 'הסר מהשמורים' : 'שמור מתכון'}
+            ><StarIcon filled={inEvent} className="w-3.5 h-3.5" /><span className="hidden sm:inline">{inEvent ? 'שמור' : 'שמירה'}</span></button>
+            <button
+              onClick={openMeta}
+              className="text-[11px] tracking-wider border border-white/10 text-zinc-400 hover:text-cream hover:border-olive/60 px-3.5 py-1.5 rounded-full transition-colors"
+            >עריכת פרטים</button>
             {onDeleteRecipe && (
               <button
                 onClick={() => setShowDeleteConfirm(true)}
-                className="text-xs bg-red-50 hover:bg-red-100 text-red-500 hover:text-red-600 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1"
+                className="text-[11px] tracking-wider text-zinc-600 hover:text-red-400 px-2 py-1.5 transition-colors"
                 title="מחק מתכון"
-              >🗑 מחק</button>
+              >מחיקה</button>
             )}
-            <button
-              onClick={openMeta}
-              className="text-xs bg-stone-100 hover:bg-amber-50 hover:text-amber-700 text-stone-600 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1"
-            >✏ עריכת פרטים</button>
           </div>
         </div>
 
@@ -371,74 +371,83 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
             {onScaleRecipe && (
               <button
                 onClick={onScaleRecipe}
-                className="flex items-center gap-1.5 text-xs bg-amber-50 border border-amber-300 hover:bg-amber-500 hover:border-amber-500 hover:text-white text-amber-700 font-medium rounded-xl px-3 py-1.5 transition-colors"
+                className="flex items-center gap-1.5 text-xs bg-olive/10 border border-olive/50 hover:bg-olive hover:border-olive hover:text-white text-olive-light font-medium rounded-xl px-3 py-1.5 transition-colors"
                 title="חשב כמויות לכמות שונה"
               >🔢 שינוי כמויות</button>
             )}
             {onShoppingList && (
               <button
                 onClick={onShoppingList}
-                className="flex items-center gap-1.5 text-xs bg-amber-50 border border-amber-300 hover:bg-amber-500 hover:border-amber-500 hover:text-white text-amber-700 font-medium rounded-xl px-3 py-1.5 transition-colors"
+                className="flex items-center gap-1.5 text-xs bg-olive/10 border border-olive/50 hover:bg-olive hover:border-olive hover:text-white text-olive-light font-medium rounded-xl px-3 py-1.5 transition-colors"
                 title="צור רשימת קניות חכמה"
               >🛒 רשימת קניות</button>
             )}
             {onCloneAdapt && (
               <button
                 onClick={onCloneAdapt}
-                className="flex items-center gap-1.5 text-xs bg-amber-50 border border-amber-300 hover:bg-amber-500 hover:border-amber-500 hover:text-white text-amber-700 font-medium rounded-xl px-3 py-1.5 transition-colors"
+                className="flex items-center gap-1.5 text-xs bg-olive/10 border border-olive/50 hover:bg-olive hover:border-olive hover:text-white text-olive-light font-medium rounded-xl px-3 py-1.5 transition-colors"
                 title="שאל את השף על תחליפים לאלרגיות"
               >🧬 התאמה לאלרגיות</button>
             )}
           </div>
         )}
 
-        <div className="text-right">
-          <div className="inline-flex items-center gap-1.5 mb-1.5">
+        <div className="text-center">
+          <div className="inline-flex items-center gap-3 mb-4">
+            <span className="w-8 h-px bg-gradient-to-l from-olive to-transparent" />
             {editingNumber ? (
-              <div className="flex items-center gap-1">
-                <span className="text-amber-600 font-mono text-xs font-bold">#</span>
-                <input
-                  type="number" min="1" value={numberInput}
-                  onChange={e => setNumberInput(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') saveNumber(); if (e.key === 'Escape') setEditingNumber(false) }}
-                  onBlur={saveNumber}
-                  autoFocus
-                  className="w-16 border border-amber-300 rounded-lg px-2 py-0.5 text-xs font-mono text-amber-700 focus:outline-none focus:ring-2 focus:ring-amber-200"
-                />
-              </div>
+              <input
+                type="number" min="1" value={numberInput}
+                onChange={e => setNumberInput(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') saveNumber(); if (e.key === 'Escape') setEditingNumber(false) }}
+                onBlur={saveNumber}
+                autoFocus
+                className="w-20 bg-transparent border border-olive/50 rounded-md px-2 py-0.5 text-center font-display text-olive-light text-lg focus:outline-none"
+              />
             ) : (
               <button
                 onClick={onUpdateRecipeNumber ? () => { setNumberInput(String(recipe.recipe_number)); setEditingNumber(true) } : undefined}
-                className={`bg-amber-100 text-amber-700 text-xs font-bold px-2 py-0.5 rounded-full font-mono ${onUpdateRecipeNumber ? 'hover:bg-amber-200 cursor-pointer' : 'cursor-default'}`}
+                className={`text-olive-light text-xs tracking-[0.35em] ${onUpdateRecipeNumber ? 'hover:text-cream cursor-pointer' : 'cursor-default'}`}
                 title={onUpdateRecipeNumber ? 'לחץ לעריכת מספר' : undefined}
               >
-                #{String(recipe.recipe_number).padStart(2, '0')}
+                מתכון {String(recipe.recipe_number).padStart(2, '0')}
               </button>
             )}
+            <span className="w-8 h-px bg-gradient-to-r from-olive to-transparent" />
           </div>
 
-          <h1 className="text-2xl font-bold text-stone-900 leading-tight">{recipe.title}</h1>
-          {recipe.title_en && <div className="text-stone-400 text-sm italic mt-0.5">{recipe.title_en}</div>}
+          <h1 className="font-display text-cream text-3xl sm:text-5xl font-medium leading-tight">{recipe.title}</h1>
+          {recipe.title_en && <div className="text-zinc-500 text-xs tracking-[0.25em] uppercase mt-3" dir="ltr">{recipe.title_en}</div>}
+          <div className="at-rule w-24 mx-auto mt-6" />
         </div>
 
-        <div className="flex gap-2 mt-3 flex-wrap">
+        <div className="flex justify-center items-stretch mt-6 [&>*+*]:border-r [&>*+*]:border-white/10">
           {recipe.cook_time && (
-            <span className="text-xs bg-white border border-stone-200 rounded-xl px-3 py-1.5 text-stone-600">⏱ {recipe.cook_time}</span>
+            <div className="px-5 sm:px-8 text-center">
+              <div className="text-cream text-sm sm:text-base font-light">{recipe.cook_time}</div>
+              <div className="text-zinc-600 text-[10px] tracking-[0.25em] mt-1">זמן</div>
+            </div>
           )}
-          <span className="text-xs bg-white border border-stone-200 rounded-xl px-3 py-1.5 text-stone-600">🧂 {totalIng} רכיבים</span>
-          <span className="text-xs bg-white border border-stone-200 rounded-xl px-3 py-1.5 text-stone-600">👨‍🍳 {steps.length} שלבים</span>
+          <div className="px-5 sm:px-8 text-center">
+            <div className="font-display text-cream text-lg sm:text-xl">{totalIng}</div>
+            <div className="text-zinc-600 text-[10px] tracking-[0.25em] mt-0.5">רכיבים</div>
+          </div>
+          <div className="px-5 sm:px-8 text-center">
+            <div className="font-display text-cream text-lg sm:text-xl">{steps.length}</div>
+            <div className="text-zinc-600 text-[10px] tracking-[0.25em] mt-0.5">שלבים</div>
+          </div>
         </div>
 
         {recipe.texture && (
-          <div className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-2.5 text-right">
-            <span className="font-semibold">טקסטורה: </span>{recipe.texture}
-          </div>
+          <p className="mt-6 max-w-2xl mx-auto text-center text-zinc-400 text-sm sm:text-[15px] font-light leading-relaxed italic">
+            “{recipe.texture}”
+          </p>
         )}
 
         {/* ── Meta edit panel ── */}
         {editingMeta && (
-          <div className="mt-4 bg-white border border-amber-200 rounded-2xl p-4 shadow-sm space-y-3">
-            <h3 className="font-semibold text-stone-700 text-sm text-right">עריכת פרטי המתכון</h3>
+          <div className="at-card mt-6 max-w-2xl mx-auto rounded-xl p-5 space-y-3">
+            <h3 className="font-display text-cream text-lg text-right">עריכת פרטי המתכון</h3>
             <input value={metaForm.title}
               onChange={e => setMetaForm(f => ({ ...f, title: e.target.value }))}
               placeholder="שם המתכון *" className={INPUT} />
@@ -454,9 +463,9 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
               className={`${INPUT} resize-none`} />
             <div className="flex gap-2 pt-1">
               <button onClick={() => setEditingMeta(false)}
-                className="flex-1 border border-stone-200 rounded-xl py-2 text-sm text-stone-600 hover:bg-stone-50">ביטול</button>
+                className="flex-1 border border-white/10 rounded-xl py-2 text-sm text-zinc-300 hover:bg-white/5">ביטול</button>
               <button onClick={saveMeta}
-                className="flex-1 bg-amber-500 hover:bg-amber-600 text-white rounded-xl py-2 text-sm font-medium">שמור</button>
+                className="flex-1 btn-olive rounded-lg py-2 text-sm font-medium">שמור</button>
             </div>
           </div>
         )}
@@ -464,42 +473,43 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
 
       {/* ── Progress ── */}
       {(totalIng > 0 || steps.length > 0) && (
-        <div className="mb-6 bg-white border border-stone-200 rounded-2xl p-4">
-          <div className="flex justify-between text-xs text-stone-500 mb-2">
+        <div className="mb-6 max-w-3xl mx-auto">
+          <div className="flex justify-between text-[10px] tracking-[0.2em] text-zinc-500 mb-2">
             <span>התקדמות</span>
             <span>{doneIng}/{totalIng} רכיבים · {doneStep}/{steps.length} שלבים</span>
           </div>
-          <div className="h-1.5 bg-stone-100 rounded-full overflow-hidden">
-            <div className="h-full bg-amber-400 rounded-full transition-all duration-500"
+          <div className="h-px bg-white/10 overflow-hidden">
+            <div className="h-full bg-gradient-to-l from-olive-light to-olive transition-all duration-500"
               style={{ width: `${totalIng + steps.length > 0 ? Math.round(((doneIng + doneStep) / (totalIng + steps.length)) * 100) : 0}%` }} />
           </div>
         </div>
       )}
 
       {/* ── Kitchen Split ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.4fr] gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.4fr] gap-5 sm:gap-6">
 
         {/* INGREDIENTS */}
-        <div className="bg-white border border-stone-200 rounded-2xl overflow-hidden">
-          <div className="px-5 py-3 border-b border-stone-100 flex items-center justify-between">
-            <span className="text-xs text-stone-400">{doneIng}/{totalIng} סומנו</span>
-            <h2 className="font-bold text-stone-800 text-sm flex items-center gap-2">רכיבים 🧂</h2>
+        <div className="at-card rounded-xl overflow-hidden self-start">
+          <div className="px-6 pt-6 pb-4 flex items-end justify-between">
+            <h2 className="font-display text-cream text-2xl">רכיבים</h2>
+            <span className="text-[10px] tracking-[0.2em] text-zinc-500">{doneIng}/{totalIng}</span>
           </div>
-          <div className="p-4">
+          <div className="mx-6 at-rule" />
+          <div className="px-6 py-4">
             {loading ? (
               <div className="flex justify-center py-8">
-                <div className="w-6 h-6 border-[3px] border-amber-400 border-t-transparent rounded-full animate-spin" />
+                <div className="w-6 h-6 border-[3px] border-olive border-t-transparent rounded-full animate-spin" />
               </div>
             ) : (
               <>
                 {groups.length === 0
-                  ? <p className="text-stone-400 text-sm text-center py-4">אין רכיבים — לחץ להוסיף.</p>
+                  ? <p className="text-zinc-500 text-sm text-center py-4">אין רכיבים — לחץ להוסיף.</p>
                   : groups.map(({ group, rows }) => (
                     <div key={group} className="mb-5 last:mb-0">
                       {group !== 'רכיבים' && (
                         <div className="flex items-center gap-2 mb-2">
-                          <div className="h-px flex-1 bg-amber-100" />
-                          <span className="text-xs font-bold text-amber-600 bg-amber-50 border border-amber-100 rounded-full px-2.5 py-0.5">{group}</span>
+                          <span className="text-[11px] tracking-[0.2em] text-olive-light">{group}</span>
+                          <div className="h-px flex-1 bg-olive/20" />
                         </div>
                       )}
                       {rows.map(ing => (
@@ -512,7 +522,7 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
                   ))
                 }
                 <button onClick={addIngRow}
-                  className="mt-3 w-full py-2 border-2 border-dashed border-stone-200 rounded-xl text-xs text-stone-400 hover:border-amber-300 hover:text-amber-600 transition-colors">
+                  className="mt-3 w-full py-2 border border-dashed border-white/10 rounded-lg text-[11px] tracking-[0.15em] text-zinc-500 hover:border-olive/50 hover:text-olive-light transition-colors">
                   + הוסף רכיב
                 </button>
               </>
@@ -521,37 +531,38 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
         </div>
 
         {/* STEPS */}
-        <div className="bg-stone-50 border border-stone-200 rounded-2xl overflow-hidden">
-          <div className="px-5 py-3 border-b border-stone-100 bg-white flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-stone-400">{doneStep}/{steps.length}</span>
+        <div className="at-card rounded-xl overflow-hidden self-start">
+          <div className="px-6 pt-6 pb-4 flex items-end justify-between">
+            <h2 className="font-display text-cream text-2xl">אופן ההכנה</h2>
+            <div className="flex items-center gap-3">
               <button
                 onClick={bulkEdit ? () => setBulkEdit(false) : openBulk}
-                className="text-xs text-stone-400 hover:text-amber-600 px-2 py-0.5 rounded-lg hover:bg-amber-50 transition-colors"
-              >{bulkEdit ? '← ביטול' : '✏ ערוך הכל'}</button>
+                className="text-[10px] tracking-[0.2em] text-zinc-500 hover:text-olive-light transition-colors"
+              >{bulkEdit ? 'ביטול' : 'עריכת הכל'}</button>
+              <span className="text-[10px] tracking-[0.2em] text-zinc-500">{doneStep}/{steps.length}</span>
             </div>
-            <h2 className="font-bold text-stone-800 text-sm flex items-center gap-2">הוראות הכנה 👨‍🍳</h2>
           </div>
+          <div className="mx-6 at-rule" />
 
           {bulkEdit ? (
-            <div className="p-4">
-              <p className="text-xs text-stone-400 mb-2 text-right">שלבים מופרדים בנקודה. לדוגמה: חמם שמן. הוסף בצל. בשל 10 דקות.</p>
+            <div className="px-6 py-4">
+              <p className="text-xs text-zinc-500 mb-2 text-right">שלבים מופרדים בנקודה. לדוגמה: חמם שמן. הוסף בצל. בשל 10 דקות.</p>
               <textarea
                 value={bulkText}
                 onChange={e => setBulkText(e.target.value)}
                 dir="rtl" rows={12}
-                className="w-full border border-amber-200 rounded-xl px-3 py-2 text-sm text-right focus:outline-none focus:border-amber-400 resize-none"
+                className="w-full bg-white/[0.03] border border-olive/35 rounded-lg px-3 py-2 text-sm text-cream text-right focus:outline-none focus:border-olive resize-none"
               />
               <div className="flex gap-2 mt-3">
                 <button onClick={() => setBulkEdit(false)}
-                  className="flex-1 border border-stone-200 rounded-xl py-2 text-xs text-stone-600 hover:bg-stone-50">ביטול</button>
+                  className="flex-1 border border-white/10 rounded-xl py-2 text-xs text-zinc-300 hover:bg-white/5">ביטול</button>
                 <button onClick={saveBulk}
-                  className="flex-1 bg-amber-500 hover:bg-amber-600 text-white rounded-xl py-2 text-xs font-medium">שמור שלבים</button>
+                  className="flex-1 btn-olive rounded-lg py-2 text-xs font-medium">שמור שלבים</button>
               </div>
             </div>
           ) : (
-            <div className="p-4">
-              {steps.length === 0 && <p className="text-stone-400 text-sm text-center py-4">אין שלבים — לחץ להוסיף.</p>}
+            <div className="px-4 sm:px-6 py-4">
+              {steps.length === 0 && <p className="text-zinc-500 text-sm text-center py-4">אין שלבים — לחץ להוסיף.</p>}
               {steps.map((step, idx) => (
                 <StepRow key={idx} step={step} checked={!!checkedStep[idx]}
                   onChange={() => setCheckedStep(p => ({ ...p, [idx]: !p[idx] }))}
@@ -559,7 +570,7 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
                   onDelete={() => deleteStep(idx)} />
               ))}
               <button onClick={addStep}
-                className="mt-2 w-full py-2 border-2 border-dashed border-stone-200 rounded-xl text-xs text-stone-400 hover:border-amber-300 hover:text-amber-600 transition-colors">
+                className="mt-2 w-full py-2 border border-dashed border-white/10 rounded-lg text-[11px] tracking-[0.15em] text-zinc-500 hover:border-olive/50 hover:text-olive-light transition-colors">
                 + הוסף שלב
               </button>
             </div>
@@ -570,18 +581,17 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
 
       {/* ── Delete confirmation modal ── */}
       {showDeleteConfirm && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl text-center" dir="rtl">
-            <div className="text-3xl mb-3">🗑</div>
-            <h3 className="font-bold text-stone-800 text-lg mb-1">מחיקת המתכון</h3>
-            <p className="text-stone-500 text-sm mb-5">
-              האם למחוק את <span className="font-semibold text-stone-700">{recipe.title}</span>?<br />
-              <span className="text-red-500 text-xs">פעולה זו בלתי הפיכה.</span>
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="at-card rounded-2xl p-7 w-full max-w-sm shadow-2xl text-center" dir="rtl">
+            <h3 className="font-display text-cream text-2xl mb-2">מחיקת המתכון</h3>
+            <p className="text-zinc-400 text-sm mb-5">
+              האם למחוק את <span className="font-semibold text-zinc-200">{recipe.title}</span>?<br />
+              <span className="text-red-400 text-xs">פעולה זו בלתי הפיכה.</span>
             </p>
             <div className="flex gap-2">
               <button
                 onClick={() => setShowDeleteConfirm(false)}
-                className="flex-1 border border-stone-200 rounded-xl py-2.5 text-sm text-stone-600 hover:bg-stone-50"
+                className="flex-1 border border-white/10 rounded-xl py-2.5 text-sm text-zinc-300 hover:bg-white/5"
               >ביטול</button>
               <button
                 onClick={confirmDelete}

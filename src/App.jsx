@@ -1,13 +1,17 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from './lib/supabase'
 import RecipeDetail from './components/RecipeDetail'
+import { StarIcon, SearchIcon, Eyebrow, BackButton } from './components/ui'
 
+const BASE = import.meta.env.BASE_URL
+
+const num = n => String(n ?? '').padStart(2, '0')
 
 /* ─── Spinner ──────────────────────────────────────────────────────────── */
 function Spinner() {
   return (
     <div className="flex items-center justify-center h-40">
-      <div className="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin" />
+      <div className="w-7 h-7 border-2 border-olive/80 border-t-transparent rounded-full animate-spin" />
     </div>
   )
 }
@@ -15,46 +19,62 @@ function Spinner() {
 /* ─── Category Grid ────────────────────────────────────────────────────── */
 function CategoryGrid({ categories, recipeCounts, onSelect, onAdd }) {
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-      {categories.map((cat) => (
+    <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
+      {categories.map((cat, i) => (
         <button key={cat.id} onClick={() => onSelect(cat)}
-          className="group text-right bg-[#fffcf0] border border-amber-100 rounded-2xl p-4 sm:p-5
-                     shadow-[0_2px_12px_-4px_rgba(0,0,0,0.07)]
-                     hover:shadow-[0_8px_28px_-6px_rgba(0,0,0,0.13)]
-                     hover:bg-[#fff8e6] hover:border-amber-200
-                     active:scale-[.98] transition-all duration-200
-                     relative overflow-hidden flex flex-col h-[150px] sm:h-[165px]"
-        >
-          {/* Accent bar right edge */}
-          <div className="absolute top-0 right-0 w-[3px] h-full rounded-r-2xl
-                          bg-gradient-to-b from-amber-400 to-amber-100
-                          opacity-40 group-hover:opacity-100 transition-opacity duration-200" />
+          className="at-card group text-right rounded-xl p-4 sm:p-6 active:scale-[.98]
+                     relative overflow-hidden flex flex-col h-[150px] sm:h-[200px]">
+          {/* oversized index numeral */}
+          <span className="absolute -left-1 -bottom-5 font-display text-[88px] sm:text-[110px] leading-none text-white/[0.03]
+                           group-hover:text-olive/10 transition-colors select-none pointer-events-none">{num(i + 1)}</span>
 
-          <div className="font-bold text-stone-800 text-sm sm:text-base leading-snug mb-1.5 flex-1">
+          <span className="text-olive-light/70 text-[10px] tracking-[0.3em] mb-2">{num(i + 1)}</span>
+          <div className="font-display font-medium text-cream text-lg sm:text-2xl leading-snug mb-2">
             {cat.name}
           </div>
-          <div className="text-stone-400 text-[11px] sm:text-xs leading-relaxed line-clamp-2">
+          <div className="hidden sm:block text-zinc-500 text-xs leading-relaxed line-clamp-2 font-light">
             {cat.description}
           </div>
 
-          <div className="flex items-center justify-between mt-auto pt-2.5 border-t border-amber-100/80">
-            <span className="text-[11px] font-bold text-amber-600/70">{recipeCounts[cat.id] ?? 0} מתכונים</span>
+          <div className="flex items-center justify-between mt-auto pt-3 relative">
+            <span className="text-[11px] tracking-wider text-zinc-400">
+              <span className="text-olive-light font-medium">{recipeCounts[cat.id] ?? 0}</span> מתכונים
+            </span>
             <svg xmlns="http://www.w3.org/2000/svg"
-                 className="w-3.5 h-3.5 text-amber-400 opacity-0 group-hover:opacity-100 transition-opacity"
-                 viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                 className="w-4 h-4 text-olive-light opacity-40 group-hover:opacity-100 group-hover:-translate-x-1 transition-all"
+                 viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="m15 18-6-6 6-6"/>
             </svg>
           </div>
+          <span className="absolute bottom-0 right-0 h-px w-0 group-hover:w-full bg-gradient-to-l from-olive to-transparent transition-all duration-500" />
         </button>
       ))}
       <button onClick={onAdd}
-        className="text-right border border-dashed border-stone-200 rounded-2xl p-4 sm:p-5
-                   hover:border-amber-300 hover:bg-amber-50/30 active:scale-[.98]
-                   transition-all duration-200 text-stone-300 hover:text-amber-500
-                   flex flex-col justify-center h-[150px] sm:h-[165px]">
-        <div className="text-xl mb-1 font-light">+</div>
-        <div className="font-medium text-xs sm:text-sm">קטגוריה חדשה</div>
+        className="text-right border border-dashed border-white/10 rounded-xl p-4 sm:p-6
+                   hover:border-olive/50 hover:bg-olive/5 active:scale-[.98]
+                   transition-all duration-300 text-zinc-600 hover:text-olive-light
+                   flex flex-col justify-center items-center gap-2 h-[150px] sm:h-[200px]">
+        <span className="w-9 h-9 rounded-full border border-current flex items-center justify-center text-lg font-light">+</span>
+        <span className="text-xs tracking-[0.15em]">קטגוריה חדשה</span>
       </button>
+    </div>
+  )
+}
+
+/* ─── Section title (category / event pages) ───────────────────────────── */
+function PageTitle({ eyebrow, title, sub, onBack, right }) {
+  return (
+    <div className="mb-8 sm:mb-10">
+      <div className="flex items-center justify-between mb-6">
+        <BackButton onClick={onBack} />
+        {right}
+      </div>
+      <div className="text-center">
+        {eyebrow && <div className="mb-3"><Eyebrow>{eyebrow}</Eyebrow></div>}
+        <h2 className="font-display text-cream text-3xl sm:text-5xl font-medium leading-tight">{title}</h2>
+        {sub && <p className="text-zinc-500 text-sm font-light mt-3 max-w-xl mx-auto">{sub}</p>}
+        <div className="at-rule w-24 mx-auto mt-6" />
+      </div>
     </div>
   )
 }
@@ -63,67 +83,59 @@ function CategoryGrid({ categories, recipeCounts, onSelect, onAdd }) {
 function RecipeList({ category, recipes, onSelect, onAdd, onBack, eventIds, onToggleEvent }) {
   return (
     <div>
-      <div className="flex items-center gap-3 mb-6">
-        <button onClick={onBack} className="text-stone-500 hover:text-amber-600 transition-colors text-sm">← חזרה</button>
-        <div className="flex items-center gap-2 mr-auto">
-          <h2 className="font-bold text-stone-800 text-lg">{category.name}</h2>
-        </div>
-      </div>
+      <PageTitle eyebrow="קטגוריה" title={category.name} sub={category.description} onBack={onBack} />
 
       {recipes.length === 0 && (
-        <p className="text-stone-400 text-center py-12">אין מתכונים בקטגוריה זו עדיין.</p>
+        <p className="text-zinc-500 text-center py-12 font-light">אין מתכונים בקטגוריה זו עדיין.</p>
       )}
 
-      <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
-        {recipes.map(r => (
-          <div key={r.id} className="relative group/card h-[150px] sm:h-[165px]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-5">
+        {recipes.map(r => {
+          const saved = eventIds.includes(r.id)
+          return (
+          <div key={r.id} className="relative group/card">
             <button onClick={() => onSelect(r)}
-              className="w-full h-full text-right bg-white border border-stone-200 rounded-2xl p-4
-                         shadow-[0_2px_12px_-4px_rgba(0,0,0,0.07)]
-                         hover:shadow-[0_8px_28px_-6px_rgba(0,0,0,0.13)]
-                         hover:border-amber-200 hover:bg-amber-50/30
-                         active:scale-[.98] transition-all duration-150
-                         relative overflow-hidden flex flex-col">
-              {/* Accent bar right edge */}
-              <div className="absolute top-0 right-0 w-[3px] h-full rounded-r-2xl
-                              bg-gradient-to-b from-amber-300 to-amber-100
-                              opacity-0 group-hover/card:opacity-100 transition-opacity duration-200" />
-
-              <div className="flex items-start justify-between gap-1.5 mb-1">
-                <span className="text-amber-500 font-mono text-[10px] font-bold mt-0.5 shrink-0">#{String(r.recipe_number).padStart(2, '0')}</span>
-                <span className="font-bold text-stone-800 text-sm leading-snug text-right flex-1 line-clamp-2">{r.title}</span>
+              className="at-card w-full h-full min-h-[150px] sm:min-h-[180px] text-right rounded-xl p-5 sm:p-6
+                         active:scale-[.99] relative overflow-hidden flex flex-col">
+              <div className="flex items-baseline gap-3 mb-2 pl-8">
+                <span className="font-display text-olive-light text-2xl sm:text-3xl leading-none tabular-nums">{num(r.recipe_number)}</span>
+                <span className="w-6 h-px bg-olive/50 shrink-0 translate-y-[-4px]" />
               </div>
-              {r.title_en && <div className="text-stone-400 text-[11px] mb-1 truncate text-right">{r.title_en}</div>}
-              {r.texture  && <div className="text-stone-400 text-[11px] line-clamp-2 flex-1">{r.texture}</div>}
+              <div className="font-display font-medium text-cream text-lg sm:text-xl leading-snug line-clamp-2">{r.title}</div>
+              {r.title_en && <div className="text-zinc-500 text-[11px] tracking-[0.12em] uppercase mt-1 truncate" dir="ltr" style={{ textAlign: 'right' }}>{r.title_en}</div>}
+              {r.texture  && <div className="text-zinc-400 text-xs font-light leading-relaxed line-clamp-2 mt-2.5">{r.texture}</div>}
 
-              <div className="flex flex-wrap gap-1 justify-end mt-auto pt-2 border-t border-stone-100">
-                {(r.vibe_tags || []).slice(0, 1).map(tag => (
-                  <span key={tag} className="text-[10px] bg-amber-50 text-amber-600 border border-amber-100 rounded-full px-2 py-0.5">{tag}</span>
-                ))}
-                {r.cook_time && (
-                  <span className="text-[10px] text-stone-400 font-medium">⏱ {r.cook_time}</span>
-                )}
-              </div>
+              {((r.vibe_tags || []).length > 0 || r.cook_time) && (
+                <div className="flex flex-wrap items-center gap-2 mt-auto pt-4">
+                  {(r.vibe_tags || []).slice(0, 2).map(tag => (
+                    <span key={tag} className="text-[10px] tracking-wider text-olive-light border border-olive/30 rounded-full px-2.5 py-0.5">{tag}</span>
+                  ))}
+                  {r.cook_time && (
+                    <span className="text-[11px] text-zinc-500 font-light mr-auto">{r.cook_time}</span>
+                  )}
+                </div>
+              )}
+              <span className="absolute bottom-0 right-0 h-px w-0 group-hover/card:w-full bg-gradient-to-l from-olive to-transparent transition-all duration-500" />
             </button>
-            {/* Star button */}
+            {/* Save button */}
             <button
               onClick={() => onToggleEvent(r.id)}
-              className={`absolute top-2 left-2 text-base leading-none touch-manipulation transition-all z-10
-                ${eventIds.includes(r.id)
-                  ? 'opacity-100 drop-shadow-sm'
-                  : 'opacity-30 hover:opacity-80 sm:opacity-0 sm:group-hover/card:opacity-50'}`}
-              title={eventIds.includes(r.id) ? 'הסר מתפריט אירוע' : 'הוסף לתפריט אירוע'}
-            >{eventIds.includes(r.id) ? '⭐' : '☆'}</button>
+              className={`absolute top-4 left-4 p-1 touch-manipulation transition-all z-10
+                ${saved
+                  ? 'text-gold opacity-100'
+                  : 'text-zinc-500 opacity-60 hover:opacity-100 hover:text-gold sm:opacity-0 sm:group-hover/card:opacity-70'}`}
+              title={saved ? 'הסר מהשמורים' : 'שמור מתכון'}
+            ><StarIcon filled={saved} /></button>
           </div>
-        ))}
+        )})}
 
         <button onClick={onAdd}
-          className="text-right border border-dashed border-stone-200 rounded-2xl p-4
-                     hover:border-amber-300 hover:bg-amber-50/30 active:scale-[.98]
-                     transition-all duration-150 text-stone-300 hover:text-amber-500
-                     h-[150px] sm:h-[165px] flex flex-col justify-center">
-          <div className="text-xl mb-1 font-light">+</div>
-          <div className="font-medium text-xs sm:text-sm">הוסף מתכון</div>
+          className="border border-dashed border-white/10 rounded-xl p-5
+                     hover:border-olive/50 hover:bg-olive/5 active:scale-[.98]
+                     transition-all duration-300 text-zinc-600 hover:text-olive-light
+                     min-h-[150px] sm:min-h-[180px] flex flex-col justify-center items-center gap-2">
+          <span className="w-9 h-9 rounded-full border border-current flex items-center justify-center text-lg font-light">+</span>
+          <span className="text-xs tracking-[0.15em]">הוסף מתכון</span>
         </button>
       </div>
     </div>
@@ -133,17 +145,16 @@ function RecipeList({ category, recipes, onSelect, onAdd, onBack, eventIds, onTo
 /* ─── Search Bar ───────────────────────────────────────────────────────── */
 function SearchBar({ value, onChange }) {
   return (
-    <div className="relative mb-6">
-      <input type="search" placeholder="חפש מתכון לפי שם, אנגלית או מספר..."
+    <div className="relative mb-10 max-w-2xl mx-auto">
+      <input type="search" placeholder="חיפוש לפי שם, אנגלית או מספר מתכון"
         value={value} onChange={e => onChange(e.target.value)} dir="rtl"
-        className="w-full bg-white border border-stone-200 rounded-2xl px-5 py-3 pr-11
-                   text-stone-800 placeholder-stone-400 text-sm shadow-sm
-                   focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100" />
-      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-stone-400">🔍</span>
+        className="w-full bg-white/[0.03] border border-white/10 rounded-full px-6 py-3.5 pr-12
+                   text-cream placeholder-zinc-600 text-sm font-light tracking-wide
+                   focus:outline-none focus:border-olive/70 focus:bg-white/[0.05] focus:ring-4 focus:ring-olive/10 transition-all" />
+      <span className="absolute right-5 top-1/2 -translate-y-1/2 text-zinc-500"><SearchIcon /></span>
     </div>
   )
 }
-
 /* ─── Event Menu ───────────────────────────────────────────────────────── */
 function EventMenu({ recipes, eventIds, onOpen, onRemove, onClear, onBack, onAdd }) {
   const [search, setSearch]   = useState('')
@@ -161,43 +172,40 @@ function EventMenu({ recipes, eventIds, onOpen, onRemove, onClear, onBack, onAdd
 
   return (
     <div dir="rtl">
-      <div className="flex items-center gap-3 mb-6">
-        <button onClick={onBack} className="text-stone-400 hover:text-amber-600 text-sm transition-colors">← חזרה</button>
-        <h2 className="font-bold text-stone-800 text-xl flex-1 text-right">🎪 תפריט אירוע</h2>
-        {recipes.length > 0 && (
+      <PageTitle eyebrow="תפריט האירוע" title="מתכונים שמורים" onBack={onBack}
+        right={recipes.length > 0 && (
           <button onClick={onClear}
-            className="text-xs text-red-400 hover:text-red-600 border border-red-200 hover:border-red-300 rounded-lg px-3 py-1.5 transition-colors">
+            className="text-[11px] tracking-wider text-zinc-500 hover:text-red-400 border border-white/10 hover:border-red-500/40 rounded-full px-4 py-1.5 transition-colors">
             נקה הכל
           </button>
-        )}
-      </div>
+        )} />
 
       {/* Add search */}
-      <div className="bg-white border border-stone-200 rounded-2xl p-4 mb-5">
-        <h3 className="font-semibold text-stone-700 text-sm mb-3 text-right">הוסף מנה לתפריט</h3>
+      <div className="max-w-2xl mx-auto mb-10">
         <div className="relative">
           <input value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="חפש לפי שם או מספר..." dir="rtl"
-            className="w-full border border-stone-200 rounded-xl px-4 py-2.5 pr-10 text-sm focus:outline-none focus:border-amber-400" />
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm">🔍</span>
+            placeholder="הוספת מנה: חיפוש לפי שם או מספר" dir="rtl"
+            className="w-full bg-white/[0.03] border border-white/10 rounded-full px-6 py-3 pr-12 text-sm text-cream placeholder-zinc-600 font-light
+                       focus:outline-none focus:border-olive/70 focus:ring-4 focus:ring-olive/10 transition-all" />
+          <span className="absolute right-5 top-1/2 -translate-y-1/2 text-zinc-500"><SearchIcon /></span>
         </div>
         {results.length > 0 && (
-          <div className="mt-2 divide-y divide-stone-100">
+          <div className="at-card mt-3 rounded-xl px-4 divide-y divide-white/[0.06]">
             {results.map(r => {
               const already = eventIds.includes(r.id)
               return (
-                <div key={r.id} className="flex items-center gap-2 py-2">
+                <div key={r.id} className="flex items-center gap-3 py-3">
+                  <span className="font-display text-olive-light text-lg tabular-nums shrink-0 w-8">{num(r.recipe_number)}</span>
+                  <div className="flex-1 text-right min-w-0">
+                    <span className="text-cream text-sm truncate block">{r.title}</span>
+                    {r.categories && <span className="text-zinc-500 text-[11px] tracking-wide">{r.categories.name}</span>}
+                  </div>
                   <button
                     onClick={() => { if (!already) { onAdd(r.id); setSearch('') } }}
                     disabled={already}
-                    className={`shrink-0 text-xs px-3 py-1 rounded-lg font-medium transition-colors
-                      ${already ? 'bg-stone-100 text-stone-400 cursor-default' : 'bg-amber-500 hover:bg-amber-600 text-white'}`}
-                  >{already ? '✓ ברשימה' : '+ הוסף'}</button>
-                  <div className="flex-1 text-right min-w-0">
-                    <span className="text-stone-700 text-sm truncate block">{r.title}</span>
-                    {r.categories && <span className="text-stone-400 text-xs">{r.categories.emoji} {r.categories.name}</span>}
-                  </div>
-                  <span className="text-amber-600 font-mono text-xs shrink-0">#{r.recipe_number}</span>
+                    className={`shrink-0 text-[11px] tracking-wider px-4 py-1.5 rounded-full transition-all
+                      ${already ? 'text-zinc-500 border border-white/10 cursor-default' : 'btn-olive'}`}
+                  >{already ? 'ברשימה ✓' : '+ הוסף'}</button>
                 </div>
               )
             })}
@@ -205,30 +213,36 @@ function EventMenu({ recipes, eventIds, onOpen, onRemove, onClear, onBack, onAdd
         )}
       </div>
 
-      {/* Recipe list */}
+      {/* Menu sheet */}
       {recipes.length === 0 ? (
         <div className="text-center py-14">
-          <div className="text-5xl mb-3">🎪</div>
-          <p className="text-stone-500 text-sm mb-1">תפריט האירוע ריק</p>
-          <p className="text-stone-400 text-xs">חפש מנות למעלה או לחץ ☆ על כל מנה</p>
+          <div className="text-olive-light/60 flex justify-center mb-4"><StarIcon className="w-8 h-8" /></div>
+          <p className="font-display text-cream text-xl mb-2">התפריט עדיין ריק</p>
+          <p className="text-zinc-500 text-sm font-light">חפשו מנה למעלה, או סמנו כוכב על כל מתכון</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {recipes.map(r => (
-            <div key={r.id}
-              className="bg-white border border-stone-200 rounded-2xl p-4 flex items-start gap-3 hover:shadow-sm transition-shadow">
-              <div className="flex-1 text-right cursor-pointer min-w-0" onClick={() => onOpen(r)}>
-                <div className="flex items-start gap-2 mb-1">
-                  <span className="font-bold text-stone-800 text-sm flex-1 leading-snug">{r.title}</span>
-                  <span className="text-amber-600 font-mono text-xs shrink-0 mt-0.5">#{r.recipe_number}</span>
-                </div>
-                {r.categories && <div className="text-xs text-stone-400">{r.categories.emoji} {r.categories.name}</div>}
-                {r.cook_time  && <div className="text-xs text-stone-400 mt-0.5">⏱ {r.cook_time}</div>}
-              </div>
-              <button onClick={() => onRemove(r.id)}
-                className="shrink-0 text-stone-300 hover:text-red-400 text-xl font-bold leading-none touch-manipulation mt-0.5">×</button>
-            </div>
-          ))}
+        <div className="at-card max-w-2xl mx-auto rounded-2xl px-6 sm:px-12 py-10 relative">
+          <div className="absolute inset-2.5 rounded-xl border border-olive/15 pointer-events-none" />
+          <div className="text-center mb-8">
+            <img src={`${BASE}logo-wordmark.webp`} alt="After Taste" className="h-10 sm:h-12 w-auto mx-auto opacity-90" />
+            <div className="at-rule w-20 mx-auto mt-5" />
+          </div>
+          <ol className="space-y-1">
+            {recipes.map((r, i) => (
+              <li key={r.id} className="group flex items-center gap-4 py-3 border-b border-white/[0.05] last:border-0">
+                <span className="text-olive-light/70 text-[11px] tracking-[0.2em] w-6 shrink-0">{num(i + 1)}</span>
+                <button className="flex-1 text-right min-w-0" onClick={() => onOpen(r)}>
+                  <span className="font-display text-cream text-lg leading-snug group-hover:text-olive-light transition-colors">{r.title}</span>
+                  <span className="block text-zinc-500 text-[11px] tracking-wide mt-0.5">
+                    {r.categories?.name}{r.cook_time ? ` · ${r.cook_time}` : ''}
+                  </span>
+                </button>
+                <span className="font-display text-zinc-600 text-sm tabular-nums">#{num(r.recipe_number)}</span>
+                <button onClick={() => onRemove(r.id)} title="הסר"
+                  className="shrink-0 text-zinc-600 hover:text-red-400 text-lg leading-none touch-manipulation sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">×</button>
+              </li>
+            ))}
+          </ol>
         </div>
       )}
     </div>
@@ -248,21 +262,21 @@ function AddCategoryModal({ onClose, onSaved }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-end sm:items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl" dir="rtl">
-        <h3 className="font-bold text-stone-800 text-lg mb-4">קטגוריה חדשה</h3>
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 p-4">
+      <div className="at-card rounded-2xl p-7 w-full max-w-md shadow-2xl" dir="rtl">
+        <h3 className="font-display text-cream text-2xl mb-5">קטגוריה חדשה</h3>
         <form onSubmit={submit} className="space-y-3">
           <input required placeholder="אימוג׳י" value={form.emoji} onChange={e => setForm(f => ({ ...f, emoji: e.target.value }))}
-            className="w-full border border-stone-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-amber-400" />
+            className="w-full bg-white/[0.03] border border-white/10 rounded-lg px-4 py-2.5 text-sm text-cream placeholder-zinc-600 focus:outline-none focus:border-olive" />
           <input required placeholder="שם הקטגוריה" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-            className="w-full border border-stone-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-amber-400" />
+            className="w-full bg-white/[0.03] border border-white/10 rounded-lg px-4 py-2.5 text-sm text-cream placeholder-zinc-600 focus:outline-none focus:border-olive" />
           <textarea placeholder="תיאור (אופציונלי)" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-            rows={2} className="w-full border border-stone-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-amber-400 resize-none" />
+            rows={2} className="w-full bg-white/[0.03] border border-white/10 rounded-lg px-4 py-2.5 text-sm text-cream placeholder-zinc-600 focus:outline-none focus:border-olive resize-none" />
           <div className="flex gap-2 pt-2">
             <button type="button" onClick={onClose}
-              className="flex-1 border border-stone-200 rounded-xl py-2 text-sm text-stone-600 hover:bg-stone-50">ביטול</button>
+              className="flex-1 border border-white/10 rounded-lg py-2.5 text-sm text-zinc-300 hover:bg-white/5">ביטול</button>
             <button type="submit" disabled={saving}
-              className="flex-1 bg-amber-500 hover:bg-amber-600 text-white rounded-xl py-2 text-sm font-medium disabled:opacity-50">
+              className="flex-1 btn-olive rounded-lg py-2.5 text-sm font-medium disabled:opacity-50">
               {saving ? 'שומר...' : 'שמור'}
             </button>
           </div>
@@ -278,7 +292,7 @@ function AddRecipeModal({ categoryId, onClose, onSaved }) {
   const [form, setForm] = useState({ title: '', title_en: '', texture: '', cook_time: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
-  const inputCls = 'w-full border border-stone-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-amber-400'
+  const inputCls = 'w-full bg-white/[0.03] border border-white/10 rounded-lg px-4 py-2.5 text-sm text-cream placeholder-zinc-600 focus:outline-none focus:border-olive'
 
   async function submit(e) {
     e.preventDefault(); setSaving(true); setError(null)
@@ -293,9 +307,9 @@ function AddRecipeModal({ categoryId, onClose, onSaved }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-end sm:items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl" dir="rtl">
-        <h3 className="font-bold text-stone-800 text-lg mb-4">מתכון חדש</h3>
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 p-4">
+      <div className="at-card rounded-2xl p-7 w-full max-w-md shadow-2xl" dir="rtl">
+        <h3 className="font-display text-cream text-2xl mb-5">מתכון חדש</h3>
         <form onSubmit={submit} className="space-y-3">
           <input required placeholder="שם המתכון *" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} className={inputCls} />
           <input placeholder="English name" value={form.title_en} onChange={e => setForm(f => ({ ...f, title_en: e.target.value }))} className={inputCls} />
@@ -304,9 +318,9 @@ function AddRecipeModal({ categoryId, onClose, onSaved }) {
           {error && <p className="text-red-500 text-xs">{error}</p>}
           <div className="flex gap-2 pt-2">
             <button type="button" onClick={onClose}
-              className="flex-1 border border-stone-200 rounded-xl py-2 text-sm text-stone-600 hover:bg-stone-50">ביטול</button>
+              className="flex-1 border border-white/10 rounded-lg py-2.5 text-sm text-zinc-300 hover:bg-white/5">ביטול</button>
             <button type="submit" disabled={saving}
-              className="flex-1 bg-amber-500 hover:bg-amber-600 text-white rounded-xl py-2 text-sm font-medium disabled:opacity-50">
+              className="flex-1 btn-olive rounded-lg py-2.5 text-sm font-medium disabled:opacity-50">
               {saving ? 'שומר...' : 'צור מתכון'}
             </button>
           </div>
@@ -471,93 +485,80 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: 'linear-gradient(170deg, #faf9f6 0%, #f4f2ed 100%)' }} dir="rtl">
+    <div className="at-bg min-h-screen" dir="rtl">
 
       {/* ── Header ── */}
-      <header className="bg-white/95 backdrop-blur-sm border-b border-stone-100 sticky top-0 z-40 shadow-[0_1px_8px_-2px_rgba(0,0,0,0.06)]">
-        <div className="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
-          <button onClick={goHome} className="shrink-0 flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-sm shrink-0 group-hover:scale-105 transition-transform">
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>
-              </svg>
-            </div>
-            <div className="leading-tight text-right">
-              <div className="font-black text-stone-900 text-base sm:text-lg tracking-tight group-hover:text-amber-600 transition-colors">After Taste</div>
-              <div className="text-stone-400 text-[10px] font-medium hidden sm:block">מטבח · ספר המתכונים</div>
-            </div>
+      <header className="bg-ink/80 backdrop-blur-md border-b border-white/[0.06] sticky top-0 z-40">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <button onClick={goHome} className="shrink-0 flex items-center gap-3 group" title="דף הבית">
+            <img src={`${BASE}logo-wordmark.webp`} alt="After Taste" className="h-9 sm:h-10 w-auto transition-opacity group-hover:opacity-80" />
+            <span className="hidden sm:block h-6 w-px bg-white/10" />
+            <span className="hidden sm:block text-zinc-500 text-[11px] tracking-[0.25em]">ספר המתכונים</span>
           </button>
 
           {selectedCat && view !== 'event' && (
-            <div className="text-stone-400 text-sm hidden sm:block truncate">
+            <div className="text-zinc-500 text-xs tracking-wide hidden md:block truncate">
               {selectedCat.name}
-              {selectedRecipe && <> › <span className="text-stone-600 font-medium">{selectedRecipe.title}</span></>}
+              {selectedRecipe && <> <span className="text-olive/70 mx-1">/</span> <span className="text-zinc-300">{selectedRecipe.title}</span></>}
             </div>
           )}
 
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Event menu button */}
-            <button
-              onClick={() => setView(view === 'event' ? 'dashboard' : 'event')}
-              className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-medium text-sm touch-manipulation transition-all
-                ${view === 'event'
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : eventIds.length > 0
-                    ? 'bg-amber-50 text-amber-700 border border-amber-300 hover:bg-amber-100'
-                    : 'bg-stone-100 text-stone-500 hover:bg-stone-200'}`}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"/>
-                <path d="M8 7h8M8 11h8M8 15h5"/>
-              </svg>
-              <span className="sm:hidden">שמורים</span>
-              <span className="hidden sm:inline">מתכונים שמורים</span>
-              {eventIds.length > 0 && (
-                <span className={`min-w-[18px] h-[18px] text-[10px] rounded-full flex items-center justify-center px-1 font-bold
-                  ${view === 'event' ? 'bg-white text-amber-600' : 'bg-amber-500 text-white'}`}>
-                  {eventIds.length}
-                </span>
-              )}
-            </button>
-          </div>
+          <button
+            onClick={() => setView(view === 'event' ? 'dashboard' : 'event')}
+            className={`relative shrink-0 flex items-center gap-2 px-4 py-2 rounded-full text-xs tracking-wider touch-manipulation transition-all
+              ${view === 'event'
+                ? 'btn-olive'
+                : 'border border-white/10 text-zinc-300 hover:border-olive/60 hover:text-cream'}`}
+          >
+            <StarIcon filled={eventIds.length > 0} className={`w-3.5 h-3.5 ${view === 'event' ? '' : 'text-gold'}`} />
+            <span className="sm:hidden">שמורים</span>
+            <span className="hidden sm:inline">מתכונים שמורים</span>
+            {eventIds.length > 0 && (
+              <span className={`min-w-[18px] h-[18px] text-[10px] rounded-full flex items-center justify-center px-1 font-semibold
+                ${view === 'event' ? 'bg-white/90 text-olive-deep' : 'bg-olive text-white'}`}>
+                {eventIds.length}
+              </span>
+            )}
+          </button>
         </div>
       </header>
 
       {/* ── Main ── */}
-      <main className="max-w-5xl mx-auto px-4 py-6">
+      <main className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
 
         {/* Dashboard */}
         {view === 'dashboard' && (
           <>
-            <div className="mb-8 text-center">
-              <div className="inline-flex items-center gap-1.5 text-amber-600 text-[11px] font-bold tracking-widest uppercase mb-3 bg-amber-50 border border-amber-200 rounded-full px-3 py-1">
-                After Taste Kitchen
-              </div>
-              <h1 className="text-3xl sm:text-5xl font-black text-stone-900 tracking-tight mb-2 leading-tight">
-                ספר <span className="text-amber-500">המתכונים</span>
-              </h1>
-              <p className="text-stone-400 text-sm font-medium">{Object.values(recipeCounts).reduce((a, b) => a + b, 0)} מתכונים במאגר</p>
+            <div className="mb-10 sm:mb-14 text-center">
+              <div className="mb-5"><Eyebrow>המטבח של בן</Eyebrow></div>
+              <img src={`${BASE}logo.webp`} alt="After Taste by Ben Liberman"
+                className="w-full max-w-[300px] sm:max-w-[440px] h-auto mx-auto drop-shadow-[0_0_40px_rgba(114,130,64,0.18)]" />
+              <h1 className="font-display text-cream text-2xl sm:text-4xl font-medium mt-6 tracking-wide">ספר המתכונים</h1>
+              <div className="at-rule w-24 mx-auto my-5" />
+              <p className="text-zinc-500 text-xs tracking-[0.25em]">
+                <span className="text-olive-light">{Object.values(recipeCounts).reduce((a, b) => a + b, 0)}</span> מתכונים
+                <span className="mx-2 text-zinc-700">·</span>
+                <span className="text-olive-light">{categories.length}</span> קטגוריות
+              </p>
             </div>
             <SearchBar value={search} onChange={setSearch} />
 
             {search.trim() ? (
               <div className="mb-6">
-                <div className="text-sm font-semibold text-stone-600 mb-3">תוצאות ({searchResults.length})</div>
+                <div className="text-zinc-500 text-[11px] tracking-[0.25em] mb-4">תוצאות · {searchResults.length}</div>
                 {searchResults.length === 0
-                  ? <p className="text-stone-400 text-sm">לא נמצאו מתכונים.</p>
+                  ? <p className="text-zinc-500 text-sm font-light">לא נמצאו מתכונים.</p>
                   : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {searchResults.map(r => (
                         <button key={r.id} onClick={() => openRecipe(r)}
-                          className="text-right bg-white border border-stone-200 rounded-xl p-4
-                                     hover:border-amber-300 hover:shadow-sm transition-all active:scale-[.98]">
-                          <div className="flex justify-between items-start gap-2">
-                            <span className="text-amber-600 font-mono text-xs">#{r.recipe_number}</span>
-                            <span className="font-semibold text-stone-800 text-sm flex-1 text-right">{r.title}</span>
-                          </div>
-                          {r.categories && (
-                            <div className="text-xs text-stone-400 mt-1">{r.categories.emoji} {r.categories.name}</div>
-                          )}
+                          className="at-card group text-right rounded-xl px-5 py-4 flex items-center gap-4 active:scale-[.99]">
+                          <span className="font-display text-olive-light text-2xl tabular-nums shrink-0">{num(r.recipe_number)}</span>
+                          <span className="w-px h-8 bg-white/10 shrink-0" />
+                          <span className="flex-1 min-w-0">
+                            <span className="block font-display text-cream text-lg leading-snug truncate">{r.title}</span>
+                            {r.categories && <span className="block text-[11px] text-zinc-500 tracking-wide mt-0.5">{r.categories.name}</span>}
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -572,7 +573,6 @@ export default function App() {
             )}
           </>
         )}
-
         {/* Category */}
         {view === 'category' && selectedCat && (
           loading ? <Spinner /> : (
@@ -616,6 +616,9 @@ export default function App() {
           onSaved={() => loadRecipesForCat(selectedCat.id)} />
       )}
 
+      <footer className="relative z-10 border-t border-white/[0.05] mt-10 py-8 text-center">
+        <div className="text-zinc-600 text-[10px] tracking-[0.35em]">AFTER TASTE · BY BEN LIBERMAN</div>
+      </footer>
     </div>
   )
 }

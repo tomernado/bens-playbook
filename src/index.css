@@ -1,14 +1,106 @@
 @import "tailwindcss";
 
-/* ── Prevent horizontal overflow on all screens ── */
+/* ── After Taste palette (matches the landing site) ── */
+@theme {
+  --color-ink: #0a0b09;        /* page background */
+  --color-card: #121410;       /* card surface */
+  --color-card-hi: #181b15;    /* card hover */
+  --color-olive: #728240;      /* brand olive */
+  --color-olive-deep: #647237;
+  --color-olive-light: #a9b672; /* olive for text on dark */
+  --color-cream: #ece6d6;      /* headings */
+  --color-gold: #c2a56a;       /* hairline accents */
+  --font-sans: "Heebo", system-ui, sans-serif;
+  --font-display: "Frank Ruhl Libre", "Heebo", serif;
+}
+
 html, body, #root {
   overflow-x: hidden;
   max-width: 100%;
 }
 
-/* ── Prevent iOS Safari auto-zoom on input focus ──
-   iOS zooms when focused input font-size < 16px.
-   Only applies on mobile; desktop is unaffected.   */
+body {
+  background: var(--color-ink);
+  color: #d4d4d8;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color-scheme: dark;
+}
+
+/* Soft olive glow + film grain behind everything */
+.at-bg {
+  background:
+    radial-gradient(1200px 600px at 50% -200px, rgba(114,130,64,0.16), transparent 70%),
+    radial-gradient(800px 500px at 100% 100%, rgba(114,130,64,0.06), transparent 70%),
+    var(--color-ink);
+  position: relative;
+}
+.at-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.06;
+  z-index: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+}
+
+/* Thin olive rule used as a section divider */
+.at-rule {
+  height: 1px;
+  background: linear-gradient(to left, transparent, var(--color-olive), transparent);
+}
+
+/* Card with a hairline olive glow on hover */
+.at-card {
+  background: linear-gradient(160deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01)), var(--color-card);
+  border: 1px solid rgba(255,255,255,0.07);
+  box-shadow: 0 10px 30px -12px rgba(0,0,0,0.6);
+  transition: border-color .3s, box-shadow .3s, transform .3s, background-color .3s;
+}
+.at-card:hover {
+  border-color: rgba(114,130,64,0.45);
+  box-shadow: 0 0 0 1px rgba(114,130,64,0.15), 0 14px 40px -12px rgba(0,0,0,0.7), 0 0 30px -10px rgba(114,130,64,0.35);
+}
+
+.btn-olive {
+  background: linear-gradient(to left, #647237, #798845);
+  color: #fff;
+  transition: filter .25s, box-shadow .25s;
+}
+.btn-olive:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 0 24px rgba(114,130,64,0.45);
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0a0b09; }
+::-webkit-scrollbar-thumb { background: #2f3328; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #728240; }
+
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px; height: 15px;
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  display: inline-grid;
+  place-content: center;
+  transition: border-color .2s, background-color .2s;
+}
+input[type="checkbox"]:hover { border-color: #a9b672; }
+input[type="checkbox"]:checked { background: #728240; border-color: #728240; }
+input[type="checkbox"]:checked::after {
+  content: ""; width: 7px; height: 4px;
+  border-left: 1.5px solid #fff; border-bottom: 1.5px solid #fff;
+  transform: rotate(-45deg) translate(0.5px, -0.5px);
+}
+
+/* ── Prevent iOS Safari auto-zoom on input focus ── */
 @media screen and (max-width: 640px) {
   input, select, textarea {
     font-size: 16px !important;
