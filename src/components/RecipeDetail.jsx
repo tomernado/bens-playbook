@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { StarIcon, BackButton } from './ui'
 import ScalePanel from './ScalePanel'
 import ScaleNote from './ScaleNote'
+import { stepScaleNotes } from '../lib/stepNotes'
 import { scaleQty, scaleText, findYield } from '../lib/scale'
 
 // ─── Unit recognition ──────────────────────────────────────────────────────
@@ -147,7 +148,7 @@ function IngredientDBRow({ ing, checkedMap, onCheckChange, onSave, onDelete, fac
 }
 
 // ─── Step Row ──────────────────────────────────────────────────────────────
-function StepRow({ step, checked, onChange, onSave, onDelete, factor = 1 }) {
+function StepRow({ step, checked, onChange, onSave, onDelete, factor = 1, notes = [] }) {
   const [editing, setEditing] = useState(!step.body)
   const [title, setTitle] = useState(step.title || '')
   const [body, setBody] = useState(step.body || '')
@@ -194,6 +195,15 @@ function StepRow({ step, checked, onChange, onSave, onDelete, factor = 1 }) {
             ? <span key={i} title={`במקור ${part.orig}`} className={`font-medium ${checked ? '' : 'text-cream border-b border-olive/60'}`}>{part.text}</span>
             : <span key={i}>{part.text}</span>)}
         </p>
+        {notes.length > 0 && !checked && (
+          <div className="mt-2 space-y-1.5">
+            {notes.map((n, i) => (
+              <p key={i} className={`text-[12.5px] leading-relaxed rounded-lg px-3 py-2 border ${n.kind === 'recipe' ? 'border-olive/40 bg-olive/10 text-cream' : 'border-white/[0.07] bg-white/[0.02] text-zinc-400'}`}>
+                <span className="ml-1">{n.kind === 'recipe' ? '💡' : '👨‍🍳'}</span>{n.text}
+              </p>
+            ))}
+          </div>
+        )}
       </div>
       <div className="shrink-0 flex flex-col gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity pt-0.5">
         <button onClick={() => setEditing(true)} className="text-zinc-500 hover:text-olive-light text-sm p-1 touch-manipulation">✏</button>
@@ -265,6 +275,7 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
   const [scaleOpen, setScaleOpen] = useState(false)
   const [scaleMode, setScaleMode] = useState(null) // { factor, label } | null
   const factor    = scaleMode?.factor ?? 1
+  const stepNotes = useMemo(() => stepScaleNotes(recipe.recipe_number, steps, factor), [recipe.recipe_number, steps, factor])
   const yieldInfo = useMemo(() => findYield(steps), [steps])
 
   async function saveYield(text) {
@@ -613,7 +624,7 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
             <div className="px-4 sm:px-6 py-4">
               {steps.length === 0 && <p className="text-zinc-500 text-sm text-center py-4">אין שלבים — לחץ להוסיף.</p>}
               {steps.map((step, idx) => (
-                <StepRow key={idx} step={step} checked={!!checkedStep[idx]} factor={factor}
+                <StepRow key={idx} step={step} checked={!!checkedStep[idx]} factor={factor} notes={stepNotes[idx]}
                   onChange={() => setCheckedStep(p => ({ ...p, [idx]: !p[idx] }))}
                   onSave={u => saveStep(idx, u)}
                   onDelete={() => deleteStep(idx)} />
