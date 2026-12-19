@@ -13,3 +13,9 @@
 * **Structured Output:** When extracting data (Ingest Mode), rely on the strict `<insert_recipe_stream>` XML tagging and JSON parsing. Do not trust free-form AI text for database inserts.
 * **Fault Tolerance:** If a database operation fails during AI extraction, catch the error gracefully without crashing the frontend.
 * **Frontend Logic:** Keep LLM orchestration logic in the Edge Function, leaving the React client strictly as a UI/State management layer.
+
+## 4. Claude Connector (`recipes-mcp`)
+* `supabase/functions/recipes-mcp` is a remote MCP server for claude.ai. It makes **no** LLM calls; Claude (on Ben's subscription) does the reasoning and uses its tools to read/write Supabase.
+* Auth is a secret last path segment (`MCP_SECRET`, min 24 chars). Deploy with `--no-verify-jwt`.
+* Keep tool outputs compact (index lines, single recipe) – never dump the whole DB in one tool result.
+* The sous-chef guidance lives in its `INSTRUCTIONS` constant; keep it in sync with `SYSTEM_BASE` in `smooth-action`.
