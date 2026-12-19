@@ -49,6 +49,7 @@ const INSTRUCTIONS = `אתה עובד מול ספר המתכונים של בן (
 - עריכה: update_recipe. מחיקה: רק אחרי שבן אישר במפורש בשיחה, ואז delete_recipe עם confirm=true.
 - רשימת קניות: get_ingredients על המתכונים (או על תפריט האירוע), איחוד כמויות בעצמך, חלוקה למחלקות (ירקן, קצב, מקרר, יבשים), צ'קליסט.
 - גרסה מותאמת (טבעוני/ללא גלוטן וכו'): get_recipe, התאמה, הצג לבן, ושמור עם add_recipe רק אם ביקש.
+- "תשמור את זה" על תשובה: saved_notes עם action=add. פתקים ישנים: saved_notes list.
 
 חסכון: אל תמשוך את כל המסד. חפש קודם, ואז פתח רק את המתכונים הרלוונטיים.`
 
@@ -134,6 +135,16 @@ const TOOLS = [
       confirm: { type: 'boolean', description: 'חייב true, ורק אחרי שבן אישר' },
     } },
     annotations: { destructiveHint: true },
+  },
+  {
+    name: 'saved_notes',
+    description: 'תשובות ופתקים ששמורים באתר (ה"שמורים" של הצ\'אט הישן). action=list מציג, add שומר טקסט חדש (אופציונלית מקושר למתכון), delete מוחק לפי id.',
+    inputSchema: { type: 'object', required: ['action'], properties: {
+      action: { type: 'string', enum: ['list', 'add', 'delete'] },
+      text:   { type: 'string', description: 'לשמירה (add)' },
+      id:     { type: 'string', description: 'למחיקה (delete)' },
+      ...recipeRef,
+    } },
   },
   {
     name: 'event_menu',
@@ -333,6 +344,33 @@ async function callTool(name: string, a: any): Promise<string> {
       const { error } = await db.from('recipes').delete().eq('id', r.id)
       if (error) throw new Error(error.message)
       return `🗑️ נמחק ${line(r)}`
+    }
+
+    case 'saved_notes': {
+      const USER = 'bens-playbook' // the site's fixed single-user id
+      if (a.action === 'add') {
+        if (!a.text?.trim()) throw new Error('חסר text')
+        const recipeId = (a.number != null || a.name) ? (await resolveRecipe(a)).id : null
+        const { error } = await db.from('chat_bookmarks').insert({ user_id: USER, message_text: a.text, recipe_id: recipeId })
+        if (error) throw new Error(error.message)
+        return '⭐ נשמר'
+      }
+      if (a.action === 'delete') {
+        if (!a.id) throw new Error('חסר id')
+        const { error } = await db.from('chat_bookmarks').delete().eq('user_id', USER).eq('id', a.id)
+        if (error) throw new Error(error.message)
+        return '🗑️ נמחק'
+      }
+      const { data, error } = await db.from('chat_bookmarks')
+        .select('id, message_text, created_at, recipes(recipe_number, title)')
+        .eq('user_id', USER).order('created_at', { ascending: false }).limit(30)
+      if (error) throw new Error(error.message)
+      if (!data?.length) return 'אין פתקים שמורים'
+      // deno-lint-ignore no-explicit-any
+      return data.map((b: any) => {
+        const rec = Array.isArray(b.recipes) ? b.recipes[0] : b.recipes
+        return `[${b.id}] ${String(b.created_at).slice(0, 10)}${rec ? ` (#${rec.recipe_number} ${rec.title})` : ''}\n${b.message_text}`
+      }).join('\n\n---\n\n')
     }
 
     case 'event_menu': {

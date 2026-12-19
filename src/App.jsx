@@ -1,11 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from './lib/supabase'
 import RecipeDetail from './components/RecipeDetail'
-import ChatPanel from './components/ChatPanel'
-import FloatingChat from './components/FloatingChat'
 
-const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/smooth-action`
-const CHAT_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 /* ─── Spinner ──────────────────────────────────────────────────────────── */
 function Spinner() {
@@ -276,44 +272,6 @@ function AddCategoryModal({ onClose, onSaved }) {
   )
 }
 
-/* ─── Modal: Allergy Query ─────────────────────────────────────────────── */
-function AllergyModal({ recipeName, onClose, onConfirm }) {
-  const [allergen, setAllergen] = useState('')
-
-  function submit(e) {
-    e.preventDefault()
-    if (!allergen.trim()) return
-    onConfirm(allergen.trim())
-    onClose()
-  }
-
-  return (
-    <div className="fixed inset-0 bg-black/40 flex items-end sm:items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl" dir="rtl">
-        <h3 className="font-bold text-stone-800 text-lg mb-1">התאמה לאלרגיות</h3>
-        <p className="text-stone-400 text-sm mb-4">השף יציע תחליפים מתאימים עבור &ldquo;{recipeName}&rdquo;</p>
-        <form onSubmit={submit} className="space-y-3">
-          <input
-            autoFocus
-            required
-            placeholder="למשל: גזר, גלוטן, חלב, ביצים..."
-            value={allergen}
-            onChange={e => setAllergen(e.target.value)}
-            className="w-full border border-stone-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-amber-400"
-          />
-          <div className="flex gap-2 pt-2">
-            <button type="button" onClick={onClose}
-              className="flex-1 border border-stone-200 rounded-xl py-2 text-sm text-stone-600 hover:bg-stone-50">ביטול</button>
-            <button type="submit" disabled={!allergen.trim()}
-              className="flex-1 bg-amber-500 hover:bg-amber-600 text-white rounded-xl py-2 text-sm font-medium disabled:opacity-50">
-              שאל את השף
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  )
-}
 
 /* ─── Modal: Add Recipe ────────────────────────────────────────────────── */
 function AddRecipeModal({ categoryId, onClose, onSaved }) {
@@ -371,90 +329,7 @@ export default function App() {
   const [searchResults, setSearchResults] = useState([])
   const [showAddCat, setShowAddCat]       = useState(false)
   const [showAddRecipe, setShowAddRecipe] = useState(false)
-  const [showAllergyModal, setShowAllergyModal] = useState(false)
 
-  // ── Chat ─────────────────────────────────────────────────────────────
-  const [chatMessages, setChatMessages]   = useState([])
-  const [chatLoading, setChatLoading]     = useState(false)
-  const [chatExpanded, setChatExpanded]   = useState(false)
-  const [chatOpen, setChatOpen]           = useState(false)
-  const [chatPrefill, setChatPrefill]     = useState('')
-  const [isPlanningMode, setIsPlanningMode] = useState(false)
-  const [isIngestMode, setIsIngestMode]   = useState(false)
-  const [embeddedTab, setEmbeddedTab]     = useState('chat')
-  const [showChatHelp, setShowChatHelp]   = useState(false)
-
-  function clearChat() { setChatMessages([]) }
-
-  function togglePlanning() {
-    setIsPlanningMode(v => { if (!v) setIsIngestMode(false); return !v })
-  }
-  function toggleIngest() {
-    setIsIngestMode(v => { if (!v) setIsPlanningMode(false); return !v })
-  }
-
-  // Persistent anonymous user ID
-  // Single-user playbook — fixed userId so bookmarks sync across all devices
-  const userId = 'bens-playbook'
-
-  // Bookmarked messages — DB is source of truth, loaded on mount
-  const [bookmarkedMsgs, setBookmarkedMsgs] = useState([])
-
-  async function fetchBookmarks() {
-    try {
-      const res = await fetch(CHAT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${CHAT_KEY}` },
-        body: JSON.stringify({ action: 'get_bookmarks', userId }),
-      })
-      const data = await res.json()
-      return data.bookmarks ?? []
-    } catch { return [] }
-  }
-
-  // Load bookmarks from DB on mount
-  useEffect(() => {
-    fetchBookmarks().then(items => {
-      setBookmarkedMsgs(items.map(b => b.message_text))
-    })
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function deleteBookmarkById(bookmarkId, messageText) {
-    setBookmarkedMsgs(prev => prev.filter(m => m !== messageText))
-    try {
-      await fetch(CHAT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${CHAT_KEY}` },
-        body: JSON.stringify({ action: 'delete_bookmark', userId, bookmarkId, messageText }),
-      })
-      // Re-sync count from DB after delete
-      fetchBookmarks().then(items => setBookmarkedMsgs(items.map(b => b.message_text)))
-    } catch {}
-  }
-
-  async function toggleBookmark(messageText) {
-    const isBookmarked = bookmarkedMsgs.includes(messageText)
-    setBookmarkedMsgs(prev => isBookmarked
-      ? prev.filter(m => m !== messageText)
-      : [...prev, messageText]
-    )
-    try {
-      await fetch(CHAT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${CHAT_KEY}` },
-        body: JSON.stringify({
-          action:   isBookmarked ? 'delete_bookmark' : 'save_bookmark',
-          userId,
-          messageText,
-          recipeId: selectedRecipe?.id ?? null,
-        }),
-      })
-      // Re-sync count from DB so badge is always accurate
-      fetchBookmarks().then(items => setBookmarkedMsgs(items.map(b => b.message_text)))
-    } catch { /* keep optimistic state on error */ }
-  }
-
-  const chatHasNew = !chatOpen && chatMessages.length > 0 && chatMessages.at(-1)?.role === 'assistant'
 
   async function deleteRecipe(recipeId) {
     try {
@@ -486,94 +361,11 @@ export default function App() {
   }
 
   async function updateRecipeNumber(recipeId, newNumber) {
-    try {
-      await fetch(CHAT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${CHAT_KEY}` },
-        body: JSON.stringify({ action: 'update_recipe_number', recipeId, newNumber }),
-      })
-      const updated = { ...selectedRecipe, recipe_number: Number(newNumber) }
-      setSelectedRecipe(updated)
-      setRecipes(prev => prev.map(r => r.id === recipeId ? updated : r))
-    } catch {}
-  }
-
-  async function sendChatMessage(text, contextId = null, isPlanningMode = false, imageBase64 = null, imageMime = 'image/jpeg', isIngestMode = false, selectedCategoryId = null, recipeNumber = null) {
-    // Keep history as plain text — images are one-shot, never stored
-    const next = [...chatMessages, { role: 'user', content: text }]
-    setChatMessages(next)
-    setChatLoading(true)
-    try {
-      const res = await fetch(CHAT_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type':  'application/json',
-          'Authorization': `Bearer ${CHAT_KEY}`,
-        },
-        body: JSON.stringify({
-          messages:           next,
-          currentRecipeId:    contextId,
-          isPlanningMode,
-          isIngestMode,
-          userId,
-          imageBase64:        imageBase64 ?? undefined,
-          imageMime:          imageBase64 ? imageMime : undefined,
-          selectedCategoryId: selectedCategoryId ?? undefined,
-          recipeNumber:       recipeNumber ?? undefined,
-        }),
-      })
-      const data = await res.json()
-      setChatMessages(prev => [
-        ...prev,
-        { role: 'assistant', content: data.content ?? data.error ?? 'שגיאה לא ידועה' },
-      ])
-    } catch {
-      setChatMessages(prev => [
-        ...prev,
-        { role: 'assistant', content: 'שגיאה בחיבור לשרת. נסה שוב.' },
-      ])
-    } finally {
-      setChatLoading(false)
-    }
-  }
-
-  // ── Smart recipe actions (action bar on RecipeDetail) ───────────────
-  function handleScaleRecipe() {
-    if (!selectedRecipe) return
-    setChatOpen(true)
-    setChatPrefill(`תחשב מחדש את הכמויות של "${selectedRecipe.title}" ל: `)
-  }
-
-  async function handleShoppingList() {
-    if (!selectedRecipe) return
-    setChatOpen(true)
-    setChatLoading(true)
-    try {
-      const res = await fetch(CHAT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${CHAT_KEY}` },
-        body: JSON.stringify({ action: 'generate_shopping_list', recipeIds: [selectedRecipe.id], userId }),
-      })
-      const data = await res.json()
-      setChatMessages(prev => [...prev, { role: 'assistant', content: data.content ?? 'שגיאה ביצירת רשימה' }])
-    } catch {
-      setChatMessages(prev => [...prev, { role: 'assistant', content: 'שגיאה בחיבור לשרת.' }])
-    } finally {
-      setChatLoading(false)
-    }
-  }
-
-  function handleCloneAdapt() {
-    if (!selectedRecipe) return
-    setShowAllergyModal(true)
-  }
-
-  function confirmAllergyQuery(allergen) {
-    setChatOpen(true)
-    sendChatMessage(
-      `יש לי רגישות ל${allergen}. מה אני יכול לשים במקום במתכון "${selectedRecipe.title}"?`,
-      selectedRecipe.id
-    )
+    const { error } = await supabase.from('recipes').update({ recipe_number: Number(newNumber) }).eq('id', recipeId)
+    if (error) { alert('שגיאה בעדכון המספר: ' + error.message); return }
+    const updated = { ...selectedRecipe, recipe_number: Number(newNumber) }
+    setSelectedRecipe(updated)
+    setRecipes(prev => prev.map(r => r.id === recipeId ? updated : r))
   }
 
   // ── Event menu (Supabase-backed) ─────────────────────────────────────
@@ -704,24 +496,6 @@ export default function App() {
           )}
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* Chat button — mobile only (desktop uses the FAB) */}
-            <button
-              onClick={() => setChatOpen(o => !o)}
-              className={`relative sm:hidden flex items-center justify-center w-9 h-9 rounded-xl transition-all touch-manipulation
-                ${chatOpen
-                  ? 'bg-stone-800 text-white shadow-sm'
-                  : 'bg-stone-100 text-stone-500 hover:bg-stone-200 hover:text-stone-700'}`}
-              title="שאל את השף"
-              aria-label="פתח צ'אט"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-              </svg>
-              {chatHasNew && (
-                <span className="absolute top-1 right-1 w-2 h-2 bg-amber-500 rounded-full" />
-              )}
-            </button>
-
             {/* Event menu button */}
             <button
               onClick={() => setView(view === 'event' ? 'dashboard' : 'event')}
@@ -796,141 +570,6 @@ export default function App() {
                   onSelect={openCategory} onAdd={() => setShowAddCat(true)} />
               )
             )}
-
-            {/* ── Embedded Chef Chat ── */}
-            <div className="mt-8 bg-white border border-stone-200 rounded-2xl overflow-hidden shadow-sm">
-              <div className="px-4 pt-3 pb-2 border-b border-stone-100 bg-stone-50/60" dir="rtl">
-                {/* Row 1: identity + icon actions */}
-                <div className="flex items-center gap-2 mb-2 sm:mb-0">
-                  <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0 text-amber-600">
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                      <path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6Z"/>
-                      <line x1="6" y1="17" x2="18" y2="17"/>
-                    </svg>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-bold text-stone-800 text-sm tracking-tight">שאל את השף</div>
-                    <div className="text-stone-400 text-[11px]">מתכונים · טכניקות · תחליפים</div>
-                  </div>
-                  {/* Help */}
-                  <button onClick={() => setShowChatHelp(true)}
-                    className="w-7 h-7 rounded-lg bg-stone-100 hover:bg-amber-100 flex items-center justify-center text-stone-400 hover:text-amber-600 transition-colors text-xs font-bold shrink-0"
-                    title="מה אני יכול לשאול?">?</button>
-                  {/* Clear */}
-                  {chatMessages.length > 0 && (
-                    <button onClick={clearChat}
-                      className="w-7 h-7 rounded-lg bg-stone-100 hover:bg-red-50 flex items-center justify-center text-stone-300 hover:text-red-400 transition-colors shrink-0"
-                      title="נקה שיחה">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M3 6h18M19 6l-1 14H6L5 6M10 11v6M14 11v6M9 6V4h6v2"/>
-                      </svg>
-                    </button>
-                  )}
-                  {/* Expand */}
-                  <button onClick={() => setChatExpanded(true)}
-                    className="w-7 h-7 rounded-lg hover:bg-amber-100 flex items-center justify-center text-stone-400 hover:text-amber-700 transition-colors shrink-0"
-                    title="הרחב">
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
-                    </svg>
-                  </button>
-                </div>
-                {/* Row 2: mode buttons */}
-                <div className="flex items-center gap-2">
-                  <button type="button" onClick={togglePlanning}
-                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all
-                      ${isPlanningMode ? 'bg-amber-500 text-white shadow-sm' : 'bg-white border border-stone-200 text-stone-500 hover:border-amber-300 hover:text-amber-600'}`}>
-                    🗓 תכנון {isPlanningMode && <span className="text-[9px] font-bold bg-white/30 px-1 py-0.5 rounded-full">פעיל</span>}
-                  </button>
-                  <button type="button" onClick={toggleIngest}
-                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all
-                      ${isIngestMode ? 'bg-emerald-500 text-white shadow-sm' : 'bg-white border border-stone-200 text-stone-500 hover:border-emerald-300 hover:text-emerald-600'}`}>
-                    ➕ הוספה {isIngestMode && <span className="text-[9px] font-bold bg-white/30 px-1 py-0.5 rounded-full">פעיל</span>}
-                  </button>
-                  <button type="button" onClick={() => setEmbeddedTab(t => t === 'saved' ? 'chat' : 'saved')}
-                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all
-                      ${embeddedTab === 'saved' ? 'bg-amber-100 text-amber-700' : bookmarkedMsgs.length > 0 ? 'bg-white border border-stone-200 text-amber-500 hover:border-amber-300' : 'bg-white border border-stone-200 text-stone-400 hover:text-stone-600'}`}>
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24"
-                      fill={bookmarkedMsgs.length > 0 ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
-                      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                    </svg>
-                    {bookmarkedMsgs.length > 0 ? bookmarkedMsgs.length : 'שמורים'}
-                  </button>
-                </div>
-              </div>
-              <ChatPanel messages={chatMessages} loading={chatLoading} onSend={sendChatMessage}
-                compact onBookmark={toggleBookmark} bookmarkedMsgs={bookmarkedMsgs}
-                onFetchBookmarks={fetchBookmarks} onDeleteBookmark={deleteBookmarkById}
-                isPlanningMode={isPlanningMode} isIngestMode={isIngestMode} tab={embeddedTab} onTabChange={setEmbeddedTab}
-                categories={categories} prefill={chatPrefill} onClearPrefill={() => setChatPrefill('')} />
-            </div>
-
-            {/* Fullscreen chat modal */}
-            {chatExpanded && (
-              <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl flex flex-col overflow-hidden"
-                     style={{ height: 'min(88vh, 820px)' }}>
-                  <div className="px-4 pt-3 pb-2 border-b border-stone-100 bg-stone-50/60 shrink-0" dir="rtl">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0 text-amber-600">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                          <path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6Z"/>
-                          <line x1="6" y1="17" x2="18" y2="17"/>
-                        </svg>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-bold text-stone-800 text-sm tracking-tight">שאל את השף</div>
-                        <div className="text-stone-400 text-[11px]">מתכונים · טכניקות · תחליפים</div>
-                      </div>
-                      <button onClick={() => setShowChatHelp(true)}
-                        className="w-7 h-7 rounded-lg bg-stone-100 hover:bg-amber-100 flex items-center justify-center text-stone-400 hover:text-amber-600 transition-colors text-xs font-bold shrink-0">?</button>
-                      {chatMessages.length > 0 && (
-                        <button onClick={clearChat}
-                          className="w-7 h-7 rounded-lg bg-stone-100 hover:bg-red-50 flex items-center justify-center text-stone-300 hover:text-red-400 transition-colors shrink-0">
-                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M3 6h18M19 6l-1 14H6L5 6M10 11v6M14 11v6M9 6V4h6v2"/>
-                          </svg>
-                        </button>
-                      )}
-                      <button onClick={() => setChatExpanded(false)}
-                        className="w-7 h-7 rounded-lg hover:bg-amber-100 flex items-center justify-center text-stone-400 hover:text-amber-700 transition-colors shrink-0">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
-                        </svg>
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button type="button" onClick={togglePlanning}
-                        className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all
-                          ${isPlanningMode ? 'bg-amber-500 text-white shadow-sm' : 'bg-white border border-stone-200 text-stone-500 hover:border-amber-300 hover:text-amber-600'}`}>
-                        🗓 תכנון {isPlanningMode && <span className="text-[9px] font-bold bg-white/30 px-1 py-0.5 rounded-full">פעיל</span>}
-                      </button>
-                      <button type="button" onClick={toggleIngest}
-                        className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all
-                          ${isIngestMode ? 'bg-emerald-500 text-white shadow-sm' : 'bg-white border border-stone-200 text-stone-500 hover:border-emerald-300 hover:text-emerald-600'}`}>
-                        ➕ הוספה {isIngestMode && <span className="text-[9px] font-bold bg-white/30 px-1 py-0.5 rounded-full">פעיל</span>}
-                      </button>
-                      <button type="button" onClick={() => setEmbeddedTab(t => t === 'saved' ? 'chat' : 'saved')}
-                        className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all
-                          ${embeddedTab === 'saved' ? 'bg-amber-100 text-amber-700' : bookmarkedMsgs.length > 0 ? 'bg-white border border-stone-200 text-amber-500 hover:border-amber-300' : 'bg-white border border-stone-200 text-stone-400 hover:text-stone-600'}`}>
-                        <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24"
-                          fill={bookmarkedMsgs.length > 0 ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
-                          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                        </svg>
-                        {bookmarkedMsgs.length > 0 ? bookmarkedMsgs.length : 'שמורים'}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex-1 overflow-hidden">
-                    <ChatPanel messages={chatMessages} loading={chatLoading} onSend={sendChatMessage}
-                      onBookmark={toggleBookmark} bookmarkedMsgs={bookmarkedMsgs}
-                      onFetchBookmarks={fetchBookmarks} onDeleteBookmark={deleteBookmarkById}
-                      isPlanningMode={isPlanningMode} isIngestMode={isIngestMode} tab={embeddedTab} onTabChange={setEmbeddedTab}
-                      categories={categories} prefill={chatPrefill} onClearPrefill={() => setChatPrefill('')} />
-                  </div>
-                </div>
-              </div>
-            )}
           </>
         )}
 
@@ -952,10 +591,7 @@ export default function App() {
             }}
             eventIds={eventIds} onToggleEvent={toggleEvent}
             onDeleteRecipe={deleteRecipe}
-            onUpdateRecipeNumber={updateRecipeNumber}
-            onScaleRecipe={handleScaleRecipe}
-            onShoppingList={handleShoppingList}
-            onCloneAdapt={handleCloneAdapt} />
+            onUpdateRecipeNumber={updateRecipeNumber} />
         )}
 
         {/* Event Menu */}
@@ -979,99 +615,7 @@ export default function App() {
           onClose={() => setShowAddRecipe(false)}
           onSaved={() => loadRecipesForCat(selectedCat.id)} />
       )}
-      {showAllergyModal && selectedRecipe && (
-        <AllergyModal
-          recipeName={selectedRecipe.title}
-          onClose={() => setShowAllergyModal(false)}
-          onConfirm={confirmAllergyQuery}
-        />
-      )}
 
-      {/* ── Chat Help Modal ── */}
-      {showChatHelp && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-[70] p-4" onClick={() => setShowChatHelp(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl" dir="rtl" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100">
-              <h3 className="font-bold text-stone-800 text-base">יכולות הצ׳אט עם השף</h3>
-              <button onClick={() => setShowChatHelp(false)}
-                className="w-7 h-7 rounded-lg hover:bg-stone-100 flex items-center justify-center text-stone-400 hover:text-stone-600 text-xl leading-none">×</button>
-            </div>
-            <div className="p-4 space-y-3">
-              {[
-                {
-                  icon: '🍳',
-                  title: 'שאלות כלליות',
-                  desc: 'שאל כל שאלה על בישול — טכניקות, תחליפים, מרקמים, כמויות. השף מכיר את כל המתכונים שלך ויכול לעזור עם כל נושא.',
-                },
-                {
-                  icon: '📖',
-                  title: 'מתכון פעיל',
-                  desc: 'כשנמצאים בדף מתכון ספציפי, לחץ על שמו בתחתית הצ׳אט. השף יקבל את כל הפרטים — רכיבים, שלבים, כמויות — ויוכל לענות ספציפית.',
-                  sub: [
-                    { icon: '🔢', title: 'הכפלת כמויות', desc: 'בקשו מהצ׳אט להכפיל כמויות לכל מספר סועדים, או השתמשו בכפתור במתכון.' },
-                    { icon: '🛒', title: 'רשימת קניות', desc: 'הפיקו רשימת קניות חכמה שמחברת כמויות ומסודרת לפי מחלקות סופר.' },
-                    { icon: '🧬', title: 'התאמה לאלרגיות', desc: 'השף יציע תחליפים ספציפיים לרכיבים הבעייתיים — בלי לשנות את המתכון המקורי.' },
-                  ],
-                },
-                {
-                  icon: '🗓',
-                  title: 'מצב תכנון',
-                  desc: 'לחץ "תכנון" לתכנון תפריט אירוע שלם. השף מציע סינרגיות בין מנות, מדגיש קונפליקטים בתזמון, ומסדר סדר הגשה. מקבלים תגובות ארוכות ומפורטות.',
-                },
-                {
-                  icon: '➕',
-                  title: 'מצב הוספה',
-                  desc: 'לחץ "הוספה", בחר קטגוריה ומספר מנה, ואז שלח טקסט מתכון, תמונה, או הקלט בקול. השף יחלץ את הנתונים ויוסיף למאגר אוטומטית.',
-                },
-              ].map(item => (
-                <div key={item.title}>
-                  <div className="flex gap-3 p-3 bg-stone-50 rounded-xl">
-                    <span className="text-2xl shrink-0 mt-0.5">{item.icon}</span>
-                    <div>
-                      <div className="font-semibold text-stone-800 text-sm mb-0.5">{item.title}</div>
-                      <div className="text-stone-500 text-xs leading-relaxed">{item.desc}</div>
-                    </div>
-                  </div>
-                  {item.sub && (
-                    <div className="mr-5 mt-1.5 space-y-1.5">
-                      {item.sub.map(s => (
-                        <div key={s.title} className="flex gap-2.5 p-2.5 bg-amber-50/60 border border-amber-100 rounded-xl">
-                          <span className="text-base shrink-0 mt-0.5">{s.icon}</span>
-                          <div>
-                            <div className="font-semibold text-stone-700 text-xs mb-0.5">{s.title}</div>
-                            <div className="text-stone-400 text-[11px] leading-relaxed">{s.desc}</div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Global floating chef chat */}
-      <FloatingChat
-        open={chatOpen}
-        onToggle={() => setChatOpen(o => !o)}
-        messages={chatMessages}
-        loading={chatLoading}
-        onSend={sendChatMessage}
-        currentRecipe={selectedRecipe}
-        onBookmark={toggleBookmark}
-        bookmarkedMsgs={bookmarkedMsgs}
-        onFetchBookmarks={fetchBookmarks}
-        onDeleteBookmark={deleteBookmarkById}
-        isPlanningMode={isPlanningMode}
-        onTogglePlanning={togglePlanning}
-        isIngestMode={isIngestMode}
-        onToggleIngest={toggleIngest}
-        categories={categories}
-        prefill={chatPrefill}
-        onClearPrefill={() => setChatPrefill('')}
-      />
     </div>
   )
 }
