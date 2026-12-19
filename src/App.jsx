@@ -429,7 +429,7 @@ export default function App() {
       }
       setLoading(false)
     }
-    init()
+    init().catch(err => console.error("[init]", err))
   }, [loadCategories])
 
   // ── Search (supports number lookup) ─────────────────────────────────
