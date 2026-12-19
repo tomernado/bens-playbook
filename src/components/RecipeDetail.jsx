@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { StarIcon, BackButton } from './ui'
 import ScalePanel from './ScalePanel'
+import ScaleNote from './ScaleNote'
 import { scaleQty, scaleText, findYield } from '../lib/scale'
 
 // ─── Unit recognition ──────────────────────────────────────────────────────
@@ -484,6 +485,7 @@ export default function RecipeDetail({ recipe: initialRecipe, onBack, onRecipeUp
             <button onClick={() => setScaleMode(null)} className="text-zinc-400 hover:text-red-400 text-xs underline underline-offset-4">ביטול</button>
           </div>
         )}
+        {scaleMode && <ScaleNote recipeNumber={recipe.recipe_number} factor={factor} />}
 
         {recipe.texture && (
           <p className="mt-6 max-w-2xl mx-auto text-center text-zinc-400 text-sm sm:text-[15px] font-light leading-relaxed italic">
