@@ -353,13 +353,8 @@ export default function App() {
       const { error } = await supabase.from('recipes').delete().eq('id', recipeId)
       if (error) throw new Error(error.message)
 
-      setSelectedRecipe(null)
-      if (selectedCat) {
-        setView('category')
-        loadRecipesForCat(selectedCat.id)
-      } else {
-        setView('dashboard')
-      }
+      // replace the deleted recipe's history entry so "back" can't reopen it
+      navigate(selectedCat ? { view: 'category', cat: selectedCat } : { view: 'dashboard' }, { replace: true })
       loadEventIds()
       supabase.from('recipes').select('category_id').then(({ data: rows }) => {
         if (rows) {
@@ -460,28 +455,60 @@ export default function App() {
   // Scroll to top after every view change (fires post-render, reliable on all devices)
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [view])
 
-  // ── Navigation ───────────────────────────────────────────────────────
-  function openCategory(cat) {
-    setSelectedCat(cat); setView('category'); loadRecipesForCat(cat.id)
-  }
-
-  function openRecipe(r) {
-    setSelectedRecipe(r); setView('recipe')
-  }
-
-  function goBack() {
-    if (view === 'recipe') {
-      setView(selectedCat ? 'category' : 'event')
-      setSelectedRecipe(null)
-    } else if (view === 'category') {
-      setView('dashboard'); setSelectedCat(null); setRecipes([])
-    } else {
-      setView('dashboard')
+  // ── Navigation (synced with browser back/forward) ────────────────────
+  // Every screen change is a history entry, so the phone/browser back and
+  // forward buttons move inside the app instead of leaving the site.
+  function applyNav(s) {
+    const st = s || { view: 'dashboard' }
+    setView(st.view)
+    setSelectedCat(st.cat || null)
+    setSelectedRecipe(st.recipe || null)
+    if (st.view === 'category' && st.cat) loadRecipesForCat(st.cat.id)
+    else if (st.view === 'dashboard') setRecipes([])
+    if (st.view === 'recipe' && st.recipe?.id) {
+      // history holds a snapshot; refresh in case it was edited since
+      supabase.from('recipes').select('*').eq('id', st.recipe.id).single()
+        .then(({ data }) => { if (data?.id === st.recipe.id) setSelectedRecipe(data) })
+        .catch(err => console.error('[nav refresh]', err))
     }
   }
 
+  function navigate(next, { replace = false } = {}) {
+    const depth = window.history.state?.depth ?? 0
+    const st = { ...next, depth: replace ? depth : depth + 1 }
+    try {
+      if (replace) window.history.replaceState(st, '')
+      else window.history.pushState(st, '')
+    } catch (err) { console.error('[navigate]', err) }
+    applyNav(st)
+  }
+
+  useEffect(() => {
+    // after a reload the app starts on the dashboard; older entries still work via popstate
+    window.history.replaceState({ view: 'dashboard', depth: 0 }, '')
+    const onPop = e => applyNav(e.state)
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function openCategory(cat) {
+    navigate({ view: 'category', cat })
+  }
+
+  function openRecipe(r) {
+    navigate({ view: 'recipe', cat: view === 'category' ? selectedCat : null, recipe: r, from: view })
+  }
+
+  function goBack() {
+    if ((window.history.state?.depth ?? 0) > 0) { window.history.back(); return }
+    if (view === 'recipe') navigate(selectedCat ? { view: 'category', cat: selectedCat } : { view: 'dashboard' }, { replace: true })
+    else navigate({ view: 'dashboard' }, { replace: true })
+  }
+
   function goHome() {
-    setView('dashboard'); setSelectedCat(null); setSelectedRecipe(null); setRecipes([]); setSearch('')
+    setSearch('')
+    if (view !== 'dashboard') navigate({ view: 'dashboard' })
   }
 
   return (
@@ -504,7 +531,7 @@ export default function App() {
           )}
 
           <button
-            onClick={() => setView(view === 'event' ? 'dashboard' : 'event')}
+            onClick={() => view === 'event' ? goBack() : navigate({ view: 'event' })}
             className={`relative shrink-0 flex items-center gap-2 px-4 py-2 rounded-full text-xs tracking-wider touch-manipulation transition-all
               ${view === 'event'
                 ? 'btn-olive'
