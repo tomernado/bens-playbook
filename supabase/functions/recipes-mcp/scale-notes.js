@@ -1,5 +1,6 @@
-// Generated from project file recipes/scaling-risks.md (v1, 19.12.2026).
-// Per-recipe scaling notes shown in the scale panel. All fixes are suggestions.
+// Per-recipe scaling notes (suggestions), from project file recipes/scaling-risks.md (v1, 19.12.2026).
+// Single source for both the app's scale panel (src/components/ScaleNote.jsx) and the recipes-mcp connector.
+// Plain JS so both Vite and Deno can import it.
 export const SCALE_NOTES = {
  "1": {
   "level": "yellow",
@@ -764,4 +765,18 @@ export const SCALE_NOTES = {
   "fix": "ליניארי מדויק בג'לטין. טסט ×1.",
   "limit": ""
  }
+}
+
+const LEVEL_LABEL = { green: '🟢 ליניארי בסדר', yellow: '🟡 מכפילים ומתקנים', red: '🔴 לא להכפיל עיוור' }
+
+// One-line note for the connector's get_recipe output.
+export function scaleNoteText(n) {
+  const x = SCALE_NOTES[n]
+  if (!x) return null
+  return [
+    LEVEL_LABEL[x.level] + (x.tag ? ` (${x.tag})` : ''),
+    x.risk,
+    x.fix && `מה עושים: ${x.fix}`,
+    x.limit && `גבול באטץ': ${x.limit}`,
+  ].filter(Boolean).join(' | ')
 }

@@ -1,4 +1,4 @@
-import { SCALE_NOTES } from '../lib/scaleNotes'
+import { SCALE_NOTES } from '../../supabase/functions/recipes-mcp/scale-notes.js'
 
 // "שים לב" box under the scale banner: per-recipe risk note from the
 // scaling-risk register + the general rule for the direction (up / down).
