@@ -1,31 +1,37 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { supabase, LOGIN_EMAIL } from '../lib/supabase'
 
-const SESSION_KEY = 'at_auth'
-const PASSWORD    = '4400'
-
-export function isAuthenticated() {
-  return sessionStorage.getItem(SESSION_KEY) === '1'
-}
-
+// Real login (Supabase Auth). The data itself is locked by RLS, so skipping this
+// screen in the browser gives an empty site.
 export default function PasswordGate({ children }) {
-  const [authed, setAuthed]   = useState(isAuthenticated)
+  const [session, setSession] = useState(undefined) // undefined = still checking
   const [value, setValue]     = useState('')
-  const [error, setError]     = useState(false)
+  const [error, setError]     = useState(null)
+  const [busy, setBusy]       = useState(false)
   const [shake, setShake]     = useState(false)
 
-  if (authed) return children
+  useEffect(() => {
+    // fires once with the saved session, then on every login / logout / expiry
+    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
 
-  function attempt(e) {
+  if (session) return children
+  if (session === undefined) return <div className="at-bg min-h-screen" />
+
+  async function attempt(e) {
     e.preventDefault()
-    if (value === PASSWORD) {
-      sessionStorage.setItem(SESSION_KEY, '1')
-      setAuthed(true)
-    } else {
-      setError(true)
-      setShake(true)
-      setValue('')
-      setTimeout(() => setShake(false), 500)
-    }
+    if (busy || !value) return
+    setBusy(true)
+    const { error: err } = await supabase.auth.signInWithPassword({ email: LOGIN_EMAIL, password: value })
+    setBusy(false)
+    setValue('')
+    if (!err) return
+    setError(err.code === 'invalid_credentials' ? 'סיסמה שגויה, נסה שוב'
+      : err.status === 429 ? 'יותר מדי ניסיונות. חכה כמה דקות ונסה שוב'
+      : 'לא הצלחתי להתחבר. בדוק אינטרנט ונסה שוב')
+    setShake(true)
+    setTimeout(() => setShake(false), 500)
   }
 
   return (
@@ -40,24 +46,26 @@ export default function PasswordGate({ children }) {
         </div>
 
         <form onSubmit={attempt} className="space-y-4 max-w-[260px] mx-auto">
+          <input type="text" name="username" autoComplete="username" value={LOGIN_EMAIL} readOnly hidden />
           <input
             type="password"
             value={value}
-            onChange={e => { setValue(e.target.value); setError(false) }}
+            onChange={e => { setValue(e.target.value); setError(null) }}
             placeholder="סיסמה"
             autoFocus
-            inputMode="numeric"
+            autoComplete="current-password"
             className={`w-full bg-transparent border-0 border-b px-4 py-3 text-center text-xl text-cream tracking-[0.5em] placeholder-zinc-600 placeholder:tracking-[0.2em] focus:outline-none transition-colors
               ${error ? 'border-red-400/70' : 'border-white/15 focus:border-olive'}`}
           />
           {error && (
-            <p className="text-red-400 text-xs tracking-wide">סיסמה שגויה, נסה שוב</p>
+            <p className="text-red-400 text-xs tracking-wide">{error}</p>
           )}
           <button
             type="submit"
-            className="btn-olive w-full rounded-lg py-3 text-sm font-medium tracking-wider mt-2"
+            disabled={busy}
+            className="btn-olive w-full rounded-lg py-3 text-sm font-medium tracking-wider mt-2 disabled:opacity-50"
           >
-            כניסה
+            {busy ? 'רגע...' : 'כניסה'}
           </button>
         </form>
       </div>

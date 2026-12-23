@@ -645,6 +645,10 @@ export default function App() {
 
       <footer className="relative z-10 border-t border-white/[0.05] mt-10 py-8 text-center">
         <div className="text-zinc-600 text-[10px] tracking-[0.35em]">AFTER TASTE · BY BEN LIBERMAN</div>
+        <button onClick={() => supabase.auth.signOut({ scope: 'local' })}
+          className="mt-4 text-zinc-500 hover:text-cream text-xs tracking-wider underline underline-offset-4 transition-colors">
+          יציאה
+        </button>
       </footer>
     </div>
   )

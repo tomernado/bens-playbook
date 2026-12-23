@@ -12,7 +12,6 @@
 //         supabase secrets set MCP_SECRET=<long random string>
 // ─────────────────────────────────────────────────────────────────────────────
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { scaleNoteText } from './scale-notes.js'
 
 const SUPABASE_URL         = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -21,6 +20,24 @@ const MCP_SECRET           = Deno.env.get('MCP_SECRET') ?? ''
 const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 })
+
+// ── Scaling notes (table app_data, key scale_risk) ──────────────────────────
+// Tab-separated, one recipe per line: number, level, tag, risk, fix, batch limit.
+const LEVEL_LABEL: Record<string, string> = { green: '🟢 ליניארי בסדר', yellow: '🟡 מכפילים ומתקנים', red: '🔴 לא להכפיל עיוור' }
+
+async function scaleNoteText(n: number | null): Promise<string | null> {
+  const { data, error } = await db.from('app_data').select('value').eq('key', 'scale_risk').maybeSingle()
+  if (error) console.error('[scale notes]', error.message)
+  const row = (data?.value ?? '').split('\n').map((l: string) => l.split('\t')).find((c: string[]) => Number(c[0]) === n)
+  if (!row) return null
+  const [, level, tag, risk, fix, limit] = row
+  return [
+    LEVEL_LABEL[level] + (tag ? ` (${tag})` : ''),
+    risk,
+    fix && `מה עושים: ${fix}`,
+    limit && `גבול באטץ': ${limit}`,
+  ].filter(Boolean).join(' | ')
+}
 
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const SERVER_INFO = { name: 'bens-playbook', title: "Ben's Playbook – מתכונים", version: '1.0.0' }
@@ -282,12 +299,13 @@ async function callTool(name: string, a: any): Promise<string> {
       }
       const steps = (r.instructions ?? []).filter(s => s.body?.trim())
         .map(s => `${s.step}. ${s.title ? `[${s.title}] ` : ''}${s.body}`)
+      const scaleNote = await scaleNoteText(r.recipe_number)
       return [
         `# ${line(r)}`,
         `זמן: ${r.cook_time ?? '–'} | הערות: ${r.texture ?? '–'}`,
         `## מרכיבים`, ingLines.join('\n') || '(אין)',
         `## שלבים`, steps.join('\n') || '(אין)',
-        ...(scaleNoteText(r.recipe_number) ? [`## הערת הכפלה (הצעה)`, scaleNoteText(r.recipe_number)!] : []),
+        ...(scaleNote ? [`## הערת הכפלה (הצעה)`, scaleNote] : []),
       ].join('\n')
     }
 
