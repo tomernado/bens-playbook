@@ -2,10 +2,12 @@
 
 ## 1. Security & Keys
 * **No LLM calls from the site.** The built-in AI chat was retired on 19.12.2026; Ben uses Claude on his subscription through the `recipes-mcp` connector. Do not re-add Anthropic/OpenAI calls or keys to the frontend or to `smooth-action`.
+* **Private site:** Login is Supabase Auth with one user (`LOGIN_EMAIL` in `src/lib/supabase.js`); RLS lets only `app_members` in (`supabase/migrations`). Every new table needs RLS and a `members_only` policy.
+* **No recipe content in the repo or the site bundle.** Recipe texts and scaling notes live in Supabase only (`app_data` for the notes).
 * **Users:** The site uses a fixed single-user id (`bens-playbook`) for bookmarks (`chat_bookmarks`). Keep it.
 
 ## 2. Edge Functions
-* `smooth-action`: legacy non-LLM actions only (bookmarks, recipe number, delete). Any other request gets 410.
+* `smooth-action`: retired, answers 410 to everything. Do not bring it back.
 * `recipes-mcp`: the Claude connector (below).
 
 ## 3. Defensive Engineering

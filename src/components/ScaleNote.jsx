@@ -1,5 +1,3 @@
-import { SCALE_NOTES } from '../../supabase/functions/recipes-mcp/scale-notes.js'
-
 // "שים לב" box under the scale banner: per-recipe risk note from the
 // scaling-risk register + the general rule for the direction (up / down).
 // Everything here is a suggestion; the saved recipe numbers stay as they are.
@@ -12,9 +10,8 @@ const LEVEL = {
 const UP = 'כשמגדילים: מלח ותבלינים לא עולים אחד לאחד. תשים קודם קצת פחות (מלח ~85%, תבלינים שלמים ~75%, חריף ~75%) ותשלים בטעימה. צמצום עוצרים לפי נפח ולא לפי שעון, וטיגון וצלייה עושים בנגלות. ההערות בתוך השלבים למטה מפרטות.'
 const DOWN = 'כשמקטינים: תעבור לכלים קטנים יותר. צמצום בסיר גדול נשרף, ובלנדר מוט לא תופס כמות קטנה. ביצים כדאי לשקול: ביצה ~50–55 גרם, חלמון ~18–20. ההערות בתוך השלבים למטה מפרטות.'
 
-export default function ScaleNote({ recipeNumber, factor }) {
+export default function ScaleNote({ note: n, factor }) {
   if (!factor || factor === 1) return null
-  const n = SCALE_NOTES[recipeNumber]
   const lv = LEVEL[n?.level] ?? null
   return (
     <div className={`mt-3 max-w-2xl mx-auto rounded-xl border ${lv?.cls ?? 'border-white/10'} bg-white/[0.02] px-5 py-4 text-right`}>
