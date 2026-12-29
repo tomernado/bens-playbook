@@ -48,7 +48,7 @@ export function startPantry(D, Z, store) {
     return e
   }
   const num = (v) => +(+v).toFixed(3),
-    isN = (v) => typeof v === 'number' && isFinite(v)
+    isN = (v) => typeof v === 'number' && Number.isFinite(v)
   const unit = (v, u) => (v === 1 && ONE[u]) || u || ''
   const amt = (v, u) => {
     if (u === M && v >= 1000) {
@@ -1600,7 +1600,6 @@ export function startPantry(D, Z, store) {
       d.open = opn.has('g' + n)
       d.append(el('summary', '', g + ' (' + ids.length + ')'))
       const ul = el('ul')
-      ids.sort((a, b) => (!!A[a].rec - !!A[b].rec ? 0 : 0))
       for (const id of ids) {
         const x = A[id],
           li = el('li')
