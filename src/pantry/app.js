@@ -196,6 +196,68 @@ export function startPantry(D, Z, store) {
     for (const id in pend) P[id] = clean(pend[id], id)
     for (const id in P) if (P[id].del) delete P[id]
   }
+  // what the coming events need from each product: EN[product id] = [{l, n, d, k, q, v, u, got, for}]
+  let EN = {}
+  const dishesFor = {}
+  function dishNames(l, k) {
+    const key = JSON.stringify([l.sel, l.skip])
+    if (!dishesFor[key]) {
+      const by = (dishesFor[key] = {})
+      for (const id in l.sel) {
+        for (const i in Y[id]?.f || {}) by[i] = [...(by[i] || []), ...Y[id].f[i]]
+        if (!Y[id]?.g) continue
+        const need = {}
+        expand(id, 1, need, l.skip || [])
+        for (const x in need) {
+          const i = x === 'חלמון' || x === 'חלבון' ? 'ביצים' : x
+          by[i] = [...new Set([...(by[i] || []), short(id)])]
+        }
+      }
+    }
+    return dishesFor[key][k] || []
+  }
+  function eventNeeds() {
+    EN = {}
+    for (const [id, l] of Object.entries(lists())) {
+      if (isPast(l)) continue
+      for (const x of l.lines) {
+        if (!I[x.k]) continue
+        const p = x.p || Object.keys(x.use || {})[0] || (I[x.k].p || []).find((z) => P[z])
+        if (!p) continue
+        const m = /\d{1,2}\.\d{1,2}/.exec(l.d || '')
+        const e = { l: id, n: l.n + (m ? ' ' + m[0] : ''), k: x.k, q: x.q, v: x.v, u: x.u, got: isGot(id, x) }
+        ;(EN[p] = EN[p] || []).push({ ...e, for: dishNames(l, x.k) })
+      }
+    }
+  }
+  // '3 צרורות (כ-150 גרם)': a pack is also shown by weight
+  function qty(k, v, u) {
+    const i = I[k],
+      t = num(v) + ' ' + unit(num(v), u)
+    if (!u || [G, K, M, L, "יח'"].includes(u) || i.b === 'u') return [G, K, M, L].includes(u) ? amt(v, u) : t.trim()
+    const b = toB(v, u === i.sn ? '' : u, i)
+    return b ? t + ' (כ-' + amt(Math.round(b), i.b === 'g' ? G : M) + ')' : t
+  }
+  const lacking = (id) => (EN[id] || []).filter((e) => e.v && !e.got)
+  function lackText(id) {
+    const a = lacking(id)
+    if (!a.length) return ''
+    if (a.every((e) => e.u === a[0].u))
+      return qty(
+        a[0].k,
+        a.reduce((s, e) => s + e.v, 0),
+        a[0].u,
+      )
+    const i = I[a[0].k],
+      b = a.reduce((s, e) => s + (toB(e.v, e.u === i.sn ? '' : e.u, i) || 0), 0)
+    return nice(b, i.b)
+  }
+  const needText = (e) =>
+    e.n +
+    ': צריך ' +
+    need1(e.q, I[e.k].b) +
+    (e.got ? ', נקנה' : e.v ? ', לקנות ' + qty(e.k, e.v, e.u) : ', יש מספיק') +
+    (e.for.length ? '. ל: ' + names(e.for) : '')
   const secs = {}
   function sec(c) {
     if (secs[c]) return secs[c]
@@ -224,6 +286,7 @@ export function startPantry(D, Z, store) {
     r.o = el('button', 'bn', 'אין')
     s.append(r.y, r.o)
     r.w = el('div', 'w all')
+    r.d = el('div', 'evs all')
     const m = el('div', 'am all')
     r.i = el('input')
     r.i.type = 'number'
@@ -235,7 +298,7 @@ export function startPantry(D, Z, store) {
     r.f = el('button', 'fill', 'השלמתי')
     r.e = el('button', 'e', 'עריכה')
     m.append(r.i, r.u, r.f, r.e)
-    li.append(d, s, r.w, m)
+    li.append(d, s, r.d, r.w, m)
     r.y.onclick = () => {
       const x = P[id]
       if (x.h === 'y' || (isN(x.h) && x.h > 0)) return
@@ -284,6 +347,7 @@ export function startPantry(D, Z, store) {
         R[id].li.remove()
         delete R[id]
       }
+    eventNeeds()
     const ids = Object.keys(P)
     if (!ordered) ids.sort((a, b) => rank(P[a]) - rank(P[b]))
     for (const id of ids) {
@@ -293,14 +357,18 @@ export function startPantry(D, Z, store) {
     }
     paint()
     shop()
+    recalcSoon()
   }
   const rank = (x) =>
-    ({ yes: 0, low: 0, u: 1, no: 2 })[st(x)] * 2 + (x.fr ? (x.ex ? Date.parse(x.ex) / 1e13 : 0.9) : x.b ? 0 : 1)
+    ({ yes: 0, low: 0, u: 1, no: 2 })[st(x)] * 2 +
+    (x.fr ? (x.ex ? Date.parse(x.ex) / 1e13 : lacking(x.id).length ? 0.5 : 0.9) : x.b ? 0 : 1)
   function paint() {
     const q = norm($('q').value).split(/\s+/).filter(Boolean),
       t = { yes: 0, low: 0, no: 0, u: 0, z: 0 },
       C = {}
-    let vis = 0
+    let vis = 0,
+      lackN = 0,
+      noneN = 0
     for (const c in secs) C[c] = { v: 0, buy: 0, n: 0, in: 0 }
     for (const id in P) {
       const x = P[id],
@@ -313,21 +381,26 @@ export function startPantry(D, Z, store) {
         r.li.hidden = true
         continue
       }
-      const miss = (s === 'no' || s === 'low') && (!x.fr || x.t > 0)
-      if (!oth) t[s === 'no' && !miss ? 'z' : s]++
+      const lack = x.fr ? lackText(id) : ''
+      const miss = !!lack || ((s === 'no' || s === 'low') && (!x.fr || x.t > 0))
+      if (!oth) {
+        t[s === 'no' && !miss ? 'z' : s]++
+        if (x.fr && miss) lackN++
+        if (x.fr && s === 'no') noneN++
+      }
       c.n++
       if (miss) c.buy++
       if (s === 'yes' || s === 'low') c.in++
       r.li.className = (x.b ? 'b ' : '') + (x.fr ? 'fr ' : '') + (s === 'u' ? '' : s)
       r.n.textContent = x.n
       if (x.b) r.n.append(el('em', '', 'בסיס'))
-      r.a.textContent =
-        s === 'no'
+      r.a.textContent = x.fr
+        ? (s === 'no' ? 'אין במלאי' : s === 'u' ? 'לא סומן' : x.h === 'y' ? 'יש, בלי כמות' : 'יש ' + amt(x.h, x.u)) +
+          (lack ? '. חסר לאירועים: ' + lack : x.t && miss ? '. חסר: ' + need(x) : EN[id] ? '. יש מספיק לאירועים' : '')
+        : s === 'no'
           ? x.t
             ? 'לקנות ' + need(x)
-            : x.fr && !x.bd && !x.l
-              ? ''
-              : 'נגמר'
+            : 'נגמר'
           : s === 'low'
             ? 'להשלים עוד ' + need(x)
             : s === 'u'
@@ -336,6 +409,9 @@ export function startPantry(D, Z, store) {
                 ? 'במלאי'
                 : ''
       r.a.hidden = !r.a.textContent
+      r.d.textContent = ''
+      for (const e of x.fr ? EN[id] || [] : lacking(id)) r.d.append(el('div', '', needText(e)))
+      r.d.hidden = !r.d.childElementCount
       r.w.textContent = [
         x.w,
         x.fr && FW[id],
@@ -359,7 +435,9 @@ export function startPantry(D, Z, store) {
       r.u.textContent = unit(x.h, x.u) + (x.t && s !== 'no' && s !== 'low' ? '' : x.t ? ' מתוך ' + amt(x.t, x.u) : '')
       r.f.hidden = s !== 'low'
       r.e.setAttribute('aria-label', 'עריכה: ' + x.n)
-      const hay = q.length ? norm(x.n + ' ' + x.w + ' ' + ((x.fr && FW[id]) || '') + ' ' + x.c) : '',
+      const hay = q.length
+          ? norm(x.n + ' ' + x.w + ' ' + ((x.fr && FW[id]) || '') + ' ' + r.d.textContent + ' ' + x.c)
+          : '',
         ok = q.length
           ? q.every((k) => hay.includes(k))
           : (hold[id] ||
@@ -378,31 +456,34 @@ export function startPantry(D, Z, store) {
       const s = secs[c],
         k = C[c]
       s.e.hidden = s.a.hidden = !k.v
-      s.cnt.textContent = k.in + ' במלאי מתוך ' + k.n
+      s.cnt.textContent =
+        k.in + ' במלאי מתוך ' + k.n + (s.fr ? (k.buy ? ', ' + k.buy + ' חסרים' : ', לא חסר כלום') : '')
       s.nb.textContent = f === 'have' ? k.v : k.buy || ''
       s.a.className = f === 'have' || !k.buy ? 'ok' : ''
     }
     $('none').hidden = vis > 0
     const N = t.yes + t.low + t.no + t.u + t.z
-    $('cmd').hidden = view === 'fresh' && !t.no
-    $('cld').hidden = view === 'fresh' && !t.low
-    $('copy').hidden = view === 'fresh' && !t.no && !t.low
+    const fr = view === 'fresh'
+    $('cld').hidden = fr && !t.low
+    $('copy').hidden = fr && !lackN
     $('bar').hidden = view === 'fresh'
     if (view === 'fresh' && !vis && !q.length)
       $('none').textContent =
         f === 'have'
           ? 'אין כרגע טריים במלאי. כל המוצרים נמצאים תחת ״הכול״.'
           : f === 'buy'
-            ? 'אין כאן מה לקנות. טריים קונים לפי רשימה של אירוע או תפריט, או לפי כמות רצויה שמוסיפים בעריכה.'
+            ? 'לא חסר כלום לאירועים הקרובים.'
             : 'אין כאן מוצרים.'
     else $('none').textContent = 'לא נמצא מוצר כזה. אפשר להוסיף אותו בכפתור למעלה.'
     $('part').hidden = q.length > 0 || vis === N
     $('pt').textContent = 'מוצגים ' + vis + ' מתוך ' + N + ' מוצרים.'
     $('cy').textContent = t.yes + t.low
     $('cl').textContent = t.low
-    $('cm').textContent = t.no
-    $('cu').textContent = t.u
-    $('cud').hidden = !t.u
+    $('cm').textContent = fr ? lackN : t.no
+    $('lm').textContent = fr ? 'חסרים לאירועים' : 'חסרים'
+    $('cu').textContent = fr ? noneN : t.u
+    $('lu').textContent = fr ? 'לא במלאי' : 'לבדוק'
+    $('cud').hidden = !(fr ? noneN : t.u)
     const n = t.yes + t.low + t.no + t.u || 1
     $('b1').style.width = (100 * t.yes) / n + '%'
     $('b2').style.width = (100 * t.low) / n + '%'
@@ -690,11 +771,16 @@ export function startPantry(D, Z, store) {
           (i) =>
             i.c === c &&
             !!i.fr === (view === 'fresh') &&
-            (!i.fr || i.t) &&
             (!base || i.b) &&
-            ['no', 'low'].includes(st(i)),
+            (i.fr ? lacking(i.id).length || (i.t && ['no', 'low'].includes(st(i))) : ['no', 'low'].includes(st(i))),
         )
-        return r.length ? c + '\n' + r.map((i) => '- ' + i.n + (i.t ? ', ' + need(i) : '')).join('\n') : ''
+        return r.length
+          ? c +
+              '\n' +
+              r
+                .map((i) => '- ' + i.n + (i.fr && lackText(i.id) ? ', ' + lackText(i.id) : i.t ? ', ' + need(i) : ''))
+                .join('\n')
+          : ''
       })
       .filter(Boolean)
       .join('\n\n')
@@ -721,8 +807,21 @@ export function startPantry(D, Z, store) {
     for (const k in o) if (!o[k] || o[k].del) delete o[k]
     return o
   }
+  const isPast = (l) => {
+    const d = dateOf(l)
+    return !!d && iso(d) < today()
+  }
+  // nearest event first, lists without a date after them, past events last
+  const byDate = (o) => {
+    const key = (l) => (isPast(l) ? 3e15 - +dateOf(l) : dateOf(l) ? +dateOf(l) : 2e15 - l.at)
+    return Object.keys(o).sort((a, b) => key(o[a]) - key(o[b]))
+  }
+  const evOf = (l) => Z.ev.find((e) => e.id === l.ev || (l.sel && e.sel.length === 1 && e.sel[0] in l.sel))
+  const selOf = (e) => Object.fromEntries(e.sel.map((i) => [i, e.por?.[i] || 0]))
   const nice = (v, b) =>
     b === 'u' ? +(+v).toFixed(1) + ' ' + (v === 1 ? 'יחידה' : "יח'") : amt(Math.round(v), b === 'g' ? G : M)
+  // a needed amount, rounded the way a cook reads it
+  const need1 = (v, b) => (b === 'u' ? nice(Math.max(1, Math.ceil(v - 0.05)), b) : nice(rnd(v), b))
   // amount in unit u -> base units of ingredient i, and back
   const toB = (v, u, i) => {
     const g = u === K ? v * 1000 : u === G ? v : null,
@@ -848,6 +947,54 @@ export function startPantry(D, Z, store) {
       })
     shop()
     return true
+  }
+  // Open lists follow the stock: what is not bought yet is worked out again after every change.
+  // Bought lines and amounts typed by hand (m:1) stay as they are.
+  let rcT = 0
+  const recalcSoon = () => {
+    clearTimeout(rcT)
+    rcT = setTimeout(recalc, 1200)
+  }
+  const lineSig = (x) =>
+    JSON.stringify([x.k, x.n, x.q, x.v, x.u, x.p || null, x.y || 0, x.chk || 0, Object.entries(x.use || {}).sort()])
+  function recalc() {
+    if (!db) return
+    if (wait || Object.keys(pend).length) return recalcSoon()
+    const o = lists()
+    for (const id of byDate(o)) {
+      const l = o[id]
+      if (isPast(l) || !l.sel || Object.keys(l.sel).some((r) => !Y[r])) continue
+      const keep = {}
+      for (const x of l.lines) if (x.m || (x.v && isGot(id, x))) keep[x.k] = x
+      const lines = compute(l.sel, l.g, l.skip || [], id).map((x) => keep[x.k] || x)
+      for (const k in keep) if (!lines.includes(keep[k])) lines.push(keep[k])
+      if (lines.map(lineSig).sort().join() === l.lines.map(lineSig).sort().join()) continue
+      putList(id, { ...l, lines })
+      syncSoon()
+      return // the next one is worked out after this one is saved, because lists share the stock
+    }
+  }
+  // Closed events come ready: their list is made once. A deleted list stays deleted.
+  function readyEvents() {
+    for (const e of Z.ev) {
+      if (!e.auto || isPast(e)) continue
+      const has = Object.entries(LS).some(
+        ([id, l]) => id === 'ev-' + e.id || l.ev === e.id || (e.sel.length === 1 && l.sel && e.sel[0] in l.sel),
+      )
+      if (has) continue
+      const sel = selOf(e)
+      putList('ev-' + e.id, {
+        n: e.n,
+        d: e.d,
+        g: e.g,
+        sel,
+        skip: [],
+        at: Date.now(),
+        lines: compute(sel, e.g, [], null),
+        got: {},
+        ev: e.id,
+      })
+    }
   }
   // put a purchase into stock, or take it back out
   function tick(l, xs, on) {
@@ -988,7 +1135,7 @@ export function startPantry(D, Z, store) {
   )
   function index(v) {
     const o = lists(),
-      ids = Object.keys(o).sort((a, b) => o[b].at - o[a].at)
+      ids = byDate(o)
     const top = el('div', 'lead')
     top.append(
       el('p', '', 'בוחרים אירוע או מרכיבים תפריט, והאתר מחשב מה צריך, מוריד את מה שכבר במלאי ומכין רשימה.'),
@@ -1085,6 +1232,7 @@ export function startPantry(D, Z, store) {
       }),
     )
     h.append(a)
+    if (evOf(l)) h.append(el('p', 'note', evOf(l).t))
     v.append(h)
     for (const c in Z.cats) {
       const r = buy.filter((x) => x.c === c)
@@ -1116,12 +1264,14 @@ export function startPantry(D, Z, store) {
             'a',
             x.q
               ? 'צריך ' +
-                  nice(x.q, I[x.k].b) +
+                  need1(x.q, I[x.k].b) +
                   (had ? ', יש ' + nice(had, I[x.k].b) : '') +
                   (x.chk ? ', לבדוק אם יש בבית' : '')
               : '',
           ),
         )
+        const u = I[x.k] ? names(dishNames(l, x.k)) : ''
+        if (u) d.append(el('div', 'w', 'ל: ' + u))
         const m = el('div', 'bq'),
           i = el('input')
         i.type = 'number'
@@ -1138,7 +1288,7 @@ export function startPantry(D, Z, store) {
             return
           }
           const cur = lists()[id]
-          putList(id, { ...cur, lines: cur.lines.map((z) => (z.k === x.k ? { ...z, v: n } : z)) })
+          putList(id, { ...cur, lines: cur.lines.map((z) => (z.k === x.k ? { ...z, v: n, m: 1 } : z)) })
         }
         i.onkeydown = (e) => {
           if (e.key === 'Enter') i.blur()
@@ -1161,7 +1311,7 @@ export function startPantry(D, Z, store) {
           t = el('div')
         t.append(
           el('div', 'n', x.n),
-          el('div', 'a', 'צריך ' + nice(x.q, I[x.k].b) + (x.y ? ', יש בבית בלי כמות רשומה' : '')),
+          el('div', 'a', 'צריך ' + need1(x.q, I[x.k].b) + (x.y ? ', יש בבית בלי כמות רשומה' : ', יש מספיק')),
         )
         li.append(
           t,
@@ -1169,7 +1319,7 @@ export function startPantry(D, Z, store) {
             const cur = lists()[id]
             putList(id, {
               ...cur,
-              lines: cur.lines.map((z) => (z.k === x.k ? { ...z, ...toBuy(x.k, x.q), use: {} } : z)),
+              lines: cur.lines.map((z) => (z.k === x.k ? { ...z, ...toBuy(x.k, x.q), use: {}, m: 1 } : z)),
             })
           }),
         )
@@ -1207,7 +1357,7 @@ export function startPantry(D, Z, store) {
       const ev = el('div', 'ls')
       for (const e of Z.ev) {
         const c = btn('', 'lc', () => {
-          dr = { id: null, n: e.n, d: e.d, g: e.g, sel: Object.fromEntries(e.sel.map((i) => [i, 0])), skip: [] }
+          dr = { id: null, n: e.n, d: e.d, g: e.g, sel: selOf(e), ev: e.id, skip: [] }
           nm.value = e.n
           gs.value = e.g
           tip.textContent = e.t
@@ -1359,7 +1509,8 @@ export function startPantry(D, Z, store) {
         at: Date.now(),
         lines,
         got,
-        ...Object.fromEntries(['pd', 'ph', 'px', 'dt'].filter((k) => old?.[k]).map((k) => [k, old[k]])),
+        ...(dr.ev ? { ev: dr.ev } : {}),
+        ...Object.fromEntries(['pd', 'ph', 'px', 'dt', 'ev'].filter((k) => old?.[k]).map((k) => [k, old[k]])),
       }
       if (!putList(id, doc)) return
       if (old) putList(dr.id, { ...old, del: true })
@@ -1410,7 +1561,7 @@ export function startPantry(D, Z, store) {
     for (const [k] of x.cut || [])
       for (const r in Y) if (r !== 'x51' && Y[r].i.some(([q]) => q === k) && cutFor(k, r) === x.id) a.push(short(r))
     for (const d in x.co || {}) a.push(short(d))
-    for (const d of x.do || []) if (d !== '*') a.push(short(d))
+    for (const [d] of x.do || []) if (d !== '*' && d !== '!x51') a.push(short(d))
     return names(a)
   }
   const CF = {}
@@ -1427,15 +1578,80 @@ export function startPantry(D, Z, store) {
     Z.prep.i[id].id = id
     if (Z.prep.i[id].rec) RI[Z.prep.i[id].rec] = id
   }
+  // how much to make, in words
+  function amountOf(x, l, A) {
+    if (x.a) return x.a
+    if (x.y) {
+      const s = l.sel[Z.prep.i[x.id]?.rec] // a recipe that is served as it is also has a number of portions
+      return 'כ-' + amt(rnd(x.y), G) + (s === undefined ? '' : ', ' + (s || l.g) + ' מנות')
+    }
+    const ks = Object.keys(x.q)
+    if (ks.length)
+      return ks
+        .map((k) => {
+          const i = I[k] || I.ביצים
+          return (ks.length > 1 ? i.n + ' ' : '') + need1(x.q[k], i.b)
+        })
+        .join(', ')
+    if (x.pc) return nice(Math.ceil(x.pc - 0.05), 'u')
+    if (x.all) return 'לכל האירוע, ' + l.g + ' סועדים'
+    const id = x.id || Object.keys(A).find((z) => A[z].n === x.n)
+    return ten()[id]?.am ? tenText(id) : ''
+  }
+  // the usual amount for 10 guests, from the first dish that uses the prep
+  let TEN = null
+  function ten() {
+    if (TEN?.own === OWN) return TEN.m
+    const m = {}
+    TEN = { own: OWN, m }
+    for (const d in Y) {
+      if (d === 'x51') continue
+      for (const x of prepOf({ sel: { [d]: 0 }, g: 10, skip: [] }))
+        if (x.am && !x.all && !(m[x.id] && (m[x.id].d === x.id || !x.for.length)))
+          m[x.id] = m[x.id] || { am: x.am, d: short(d), est: x.est }
+    }
+    for (const id in Z.prep.i) if (!m[id] && Z.prep.i[id].q) m[id] = { am: Z.prep.i[id].q, est: 1 }
+    return m
+  }
+  const tenText = (id) => {
+    const z = ten()[id]
+    return 'ל-10 סועדים: ' + z.am + (z.est ? ' (הערכה)' : '') + (z.d ? ', לפי ' + z.d : '')
+  }
+  // what the coming events need from each prep
+  function eventPreps() {
+    const m = {},
+      o = lists()
+    for (const id of byDate(o)) {
+      const l = o[id]
+      if (isPast(l)) continue
+      const d = /\d{1,2}\.\d{1,2}/.exec(l.d || '')
+      for (const x of prepOf(l)) {
+        if (!x.id) continue
+        const u = names(x.for)
+        ;(m[x.id] = m[x.id] || []).push({
+          ok: !!l.pd?.[x.k],
+          t:
+            l.n +
+            (d ? ' ' + d[0] : '') +
+            ': ' +
+            (l.pd?.[x.k] ? 'מוכן' : x.am ? 'להכין' : 'עוד לא נעשה') +
+            (x.am ? ' ' + x.am : '') +
+            (x.est ? ' (הערכה)' : '') +
+            (u ? '. ל: ' + u : ''),
+        })
+      }
+    }
+    return m
+  }
   function prepOf(l) {
     const A = PR(),
       row = {},
-      seen = new Set(),
+      seen = {}, // dish or recipe: how many times it is made
       skip = l.skip || [],
       put = (k, id, r, o = {}) => row[k] || (row[k] = { k, id, r, for: [], q: {}, ...o })
     const walk = (id, f, pd, d = 0) => {
       if (!Y[id] || d > 6) return
-      seen.add(id)
+      seen[id] = (seen[id] || 0) + f
       let rd = null
       const me = RI[id]
       if (me) {
@@ -1460,6 +1676,7 @@ export function startPantry(D, Z, store) {
           x = put(c + ':' + r, c, r)
         x.q[k] = (x.q[k] || 0) + q * f
         x.for.push(short(id))
+        if (id[0] === 'd') x.est = 1
       }
     }
     const x5 = 'x51' in l.sel,
@@ -1471,38 +1688,49 @@ export function startPantry(D, Z, store) {
           const x = put(id, id, A[id].r)
           x.y = (x.y || 0) + (A[id].co[d] * (l.sel[d] || l.g)) / 10
           x.for.push(short(d))
+          x.est = 1
         }
-      const w = (A[id].do || []).filter((d) => d === '*' || seen.has(d))
-      if (w.length && !has.has(id)) put(id, id, A[id].r).for.push(...w.filter((d) => d !== '*').map(short))
+      const w = (A[id].do || []).filter(([d]) => d === '*' || (d === '!x51' ? !x5 : seen[d]))
+      if (!w.length || has.has(id)) continue
+      const x = put(id, id, A[id].r)
+      for (const [d, k] of w) {
+        if (!Y[d]) x.all = 1
+        else x.for.push(short(d))
+        if (!k) {
+          if (d[0] === '@') x.y = (x.y || 0) + seen[d] * Y[d].y
+          continue
+        }
+        if (d[0] === 'd') x.est = 1
+        if (k[0] === '#') x.pc = (x.pc || 0) + seen[d] * Y[d].s * +k.slice(1)
+        else {
+          const v = Y[d].i.find((z) => z[0] === k)[1] * seen[d]
+          if (k[0] === '@') x.y = (x.y || 0) + v
+          else x.q[k] = (x.q[k] || 0) + v
+        }
+      }
     }
     if (x5) {
       const g = l.sel.x51 || l.g
-      for (const [id, a, r, t] of Z.prep.x51)
-        if (A[id]) put('x:' + id, id, r, { a: a && g !== 15 ? a + ' (לפי 15 סועדים)' : a, t })
+      for (const [id, a, r, t, w] of Z.prep.x51) {
+        if (!A[id]) continue
+        const v = a.replace('~', '')
+        const x = { t, all: !v, est: a[0] === '~' }
+        if (v) x.a = v + (g !== 15 ? ' (לפי 15 סועדים)' : '')
+        put('x:' + id, id, r, x).for.push(...(w ? [w] : []))
+      }
     }
     for (const x of l.px || []) row['p:' + x.i] = { k: 'p:' + x.i, id: null, r: x.r, n: x.n, w: x.w, for: [], q: {} }
     return Object.values(row)
       .filter((x) => !l.ph?.[x.k])
       .map((x) => {
         const i = A[x.id] || {}
-        const ks = Object.keys(x.q)
         return {
           ...x,
           n: x.n || i.n,
           w: x.w ?? (i.cut && x.k[0] !== 'x' && x.r > i.r ? 'ביום ההכנה, ישר לשימוש' : i.w),
           g: i.g ?? 99,
           e: i.e && !(i.cut && x.r > i.r),
-          am:
-            x.a ??
-            (x.y
-              ? 'כ-' + amt(rnd(x.y), G)
-              : ks
-                  .map(
-                    (k) =>
-                      (ks.length > 1 ? I[k].n + ' ' : '') +
-                      (I[k].b === 'u' ? nice(Math.ceil(x.q[k] - 0.05) || 1, 'u') : nice(rnd(x.q[k]), I[k].b)),
-                  )
-                  .join(', ')),
+          am: amountOf(x, l, A),
         }
       })
       .sort((a, b) => b.r - a.r || a.g - b.g)
@@ -1541,7 +1769,7 @@ export function startPantry(D, Z, store) {
   }
   function prepIndex(v) {
     const o = lists(),
-      ids = Object.keys(o).sort((a, b) => o[b].at - o[a].at),
+      ids = byDate(o),
       top = el('div', 'lead')
     top.append(
       el(
@@ -1594,6 +1822,7 @@ export function startPantry(D, Z, store) {
     v.append(q)
     const box = el('div', 'pc')
     v.append(box)
+    const EP = ready ? eventPreps() : {}
     const D = Z.prep.g.map((g, n) => {
       const ids = Object.keys(A).filter((i) => A[i].g === n),
         d = el('details')
@@ -1609,10 +1838,16 @@ export function startPantry(D, Z, store) {
         } else {
           const t = el('div'),
             us = usedIn({ ...x, id })
+          t.append(el('div', 'n', x.n), el('div', 'a', [DN[x.r], x.w].filter(Boolean).join('. ') + '.'))
+          for (const e of EP[id] || []) t.append(el('div', e.ok ? 'ev ok' : 'ev', e.t))
           t.append(
-            el('div', 'n', x.n),
-            el('div', 'a', [DN[x.r], x.w].filter(Boolean).join('. ') + '.'),
-            el('div', 'w', [us && 'ל: ' + us, x.e ? 'הערכה' : x.o ? 'ערכת' : ''].filter(Boolean).join(' · ')),
+            el(
+              'div',
+              'w',
+              [ten()[id] && tenText(id), us && 'משמש ל: ' + us, x.e ? 'זמנים: הערכה' : x.o ? 'ערכת' : '']
+                .filter(Boolean)
+                .join(' · '),
+            ),
           )
           li.append(
             t,
@@ -1621,7 +1856,9 @@ export function startPantry(D, Z, store) {
               shop()
             }),
           )
-          li.dataset.s = norm([x.n, us, g, (x.cut || []).map((c) => c[0]).join(' ')].join(' '))
+          li.dataset.s = norm(
+            [x.n, us, ...(EP[id] || []).map((e) => e.t), g, (x.cut || []).map((c) => c[0]).join(' ')].join(' '),
+          )
         }
         ul.append(li)
       }
@@ -1775,7 +2012,15 @@ export function startPantry(D, Z, store) {
               ? t +
                   (dayT(l, r) ? ', ' + dayT(l, r) : '') +
                   '\n' +
-                  q.map((x) => '- ' + x.n + (x.am ? ', ' + x.am : '') + (x.t ? ' (' + x.t + ')' : '')).join('\n')
+                  q
+                    .map(
+                      (x) =>
+                        '- ' +
+                        x.n +
+                        (x.am ? ', ' + x.am + (x.est ? ' (הערכה)' : '') : '') +
+                        (x.t ? ' (' + x.t + ')' : ''),
+                    )
+                    .join('\n')
               : ''
           })
             .filter(Boolean)
@@ -1814,6 +2059,7 @@ export function startPantry(D, Z, store) {
     }
     dl.append(di)
     h.append(a, dl)
+    if (evOf(l)) h.append(el('p', 'note', evOf(l).t))
     v.append(h)
     for (const [r, t] of DAYS) {
       const q = p.filter((x) => x.r === r)
@@ -1847,9 +2093,10 @@ export function startPantry(D, Z, store) {
         k.setAttribute('aria-label', 'מוכן: ' + x.n)
         const d = el('div')
         d.append(el('div', 'n', x.n))
-        if (x.am || x.t) d.append(el('div', 'am', [x.am, x.t].filter(Boolean).join(' · ')))
+        const am = x.am && (on ? 'מוכן: ' : 'להכין: ') + x.am + (x.est ? ' (הערכה)' : '')
+        if (am || x.t) d.append(el('div', 'am', [am, x.t].filter(Boolean).join(' · ')))
         const u = names(x.for)
-        if (x.w) d.append(el('div', 'a', x.w + (x.e ? ' (הערכה)' : '')))
+        if (x.w) d.append(el('div', 'a', x.w + (x.e ? ' (זמנים: הערכה)' : '')))
         if (u) d.append(el('div', 'w', 'ל: ' + u))
         const rm = btn('הסרה', 'x', () => {
           const c = lists()[id],
@@ -1941,6 +2188,8 @@ export function startPantry(D, Z, store) {
     db = store
     ready = true
     if (first) {
+      build()
+      readyEvents()
       sync()
       ordered = true
       say(OK)
