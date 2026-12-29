@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="%BASE_URL%favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%favicon-32.png" />
+    <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="המזווה" />
+    <meta name="theme-color" content="#3a4420" />
+    <meta name="robots" content="noindex" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet" />
+    <title>After Taste | המזווה שלי</title>
+  </head>
+  <body>
+<div id="login" class="gate" hidden>
+<img alt="After Taste" src="%BASE_URL%logo-wordmark.webp"><h1>המזווה שלי</h1>
+<form id="loginform"><input type="text" id="email" name="username" aria-label="שם משתמש" autocomplete="username" readonly hidden>
+<input type="password" id="pw" autocomplete="current-password" placeholder="סיסמה" aria-label="סיסמה">
+<button class="go" id="enter">כניסה</button><p class="err" id="loginerr" role="alert"></p></form>
+</div>
+<div id="failed" class="gate" hidden>
+<h1>המלאי לא נטען</h1><p>לבדוק שיש אינטרנט ולנסות שוב. שום דבר לא נמחק.</p><button class="go" id="retry">לנסות שוב</button>
+</div>
+<div id="app" hidden>
+<header><div class="in"><div class="top"><h1 id="h1">המזווה שלי</h1><img alt="After Taste" src="%BASE_URL%logo-wordmark.webp"></div>
+<div data-stock><div class="sum"><div class="y"><span class="num" id="cy">0</span>במלאי</div><div class="l" id="cld"><span class="num" id="cl">0</span>להשלים</div><div class="m" id="cmd"><span class="num" id="cm">0</span><span id="lm">חסרים</span></div><div id="cud"><span class="num" id="cu">0</span><span id="lu">לבדוק</span></div>
+<div class="hb"><button class="go" id="new">הוספת מוצר</button><button id="copy">העתקת רשימת קניות</button></div></div>
+<div class="bar" id="bar"><i id="b1"></i><i id="b2"></i></div></div><p id="msg" role="status">טוען את המלאי שלך…</p></div></header>
+<div class="in"><div id="tabs"><button data-v="stock" aria-pressed="true">מזווה</button><button data-v="fresh" aria-pressed="false">טריים</button><button data-v="lists" aria-pressed="false">קניות</button><button data-v="prep" aria-pressed="false">הכנות</button></div></div><main class="in" id="shopv" hidden></main><div class="tools" data-stock><div class="in"><div class="row1"><input id="q" type="search" placeholder="חיפוש מוצר או מנה" aria-label="חיפוש מוצר או מנה">
+<div class="f" id="f"><button data-f="all">הכול</button><button data-f="have">במלאי</button><button data-f="buy" id="fbuy">לקנייה</button><button data-f="u">לבדוק</button></div>
+<button id="base" aria-pressed="false">רק בסיס</button></div><nav id="nav" aria-label="מחלקות"></nav></div></div>
+<main class="in" data-stock><p id="part" hidden><span id="pt"></span> <button id="showall">להציג את כולם</button></p><div id="list"></div><p id="none" hidden>לא נמצא מוצר כזה. אפשר להוסיף אותו בכפתור למעלה.</p></main>
+<footer class="in" data-stock><p id="ffr">כאן נמצאים כל המוצרים הטריים מהמתכונים, מרשימות קניות קודמות ומתפריטים קודמים. מוצר על 0 הוא מוצר שאין כרגע, והוא לא נכנס לרשימת קניות לבד. ״הצעה ל-10 סועדים״ מחושבת ממנה או ממתכון שלך, ו״הערכה״ היא הערכה של קלוד למוצר שאין לו מתכון עם כמויות. תאריך הקנייה נכנס לבד כשמסמנים ברשימת קניות, ותאריך ״לגמור עד״ הוא לא חובה.</p><div id="fpan"><p>״להשלים״ הוא מוצר שיש ממנו, אבל פחות מהכמות הרצויה. הכמויות הרצויות הן הצעה, בערך סיבוב אחד מכל מתכון, ואפשר לשנות אותן בעריכה. המספרים בסוגריים הם מספרי המתכונים באתר.</p><p>״בסיס״ הוא מוצר שחוזר בהרבה מנות או עומד במנה קבועה.</p></div></footer>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt">עריכה</h2><form id="form">
+<label class="wide">שם המוצר<input id="in" required maxlength="80" list="fl"></label><datalist id="fl"></datalist>
+<label>כמה יש<input id="ih" type="number" inputmode="decimal" min="0" step="any"></label><label>יחידה<select id="iu"></select></label>
+<label>כמות רצויה<input id="it" type="number" inputmode="decimal" min="0" step="any" placeholder="לא חובה"></label><label>מחלקה<select id="ic"></select></label>
+<label class="wide" id="ncl" hidden>שם המחלקה החדשה<input id="nc" maxlength="40"></label>
+<label data-fr>נקנה ב<input id="ibd" type="date"></label><label data-fr>לגמור עד (לא חובה)<input id="iex" type="date"></label><label class="wide">הערה או מנות<input id="iw" maxlength="200"></label>
+<label class="wide chk" id="chk"><input id="ib" type="checkbox">מוצר בסיס</label>
+<div class="wide act"><button class="go">שמירה</button><button type="button" id="cancel">סגירה</button><button type="button" id="del">מחיקת המוצר</button></div></form></dialog>
+<div id="toast" role="status" hidden><span id="tt"></span><button id="tu">ביטול</button></div>
+<div class="in links"><a href="%BASE_URL%">לספר המתכונים</a><button id="signout">יציאה</button></div>
+</div>
+    <script type="module" src="/src/pantry/main.js"></script>
+  </body>
+</html>
