@@ -956,7 +956,22 @@ export function startPantry(D, Z, store) {
     rcT = setTimeout(recalc, 1200)
   }
   const lineSig = (x) =>
-    JSON.stringify([x.k, x.n, x.q, x.v, x.u, x.p || null, x.y || 0, x.chk || 0, Object.entries(x.use || {}).sort()])
+    JSON.stringify([
+      x.k,
+      x.n,
+      x.q,
+      x.v,
+      x.u,
+      x.p || null,
+      x.y || 0,
+      x.chk || 0,
+      Object.entries(x.use || {}).sort((a, b) => a[0].localeCompare(b[0])),
+    ])
+  const listSig = (a) =>
+    a
+      .map(lineSig)
+      .sort((x, y) => x.localeCompare(y))
+      .join()
   function recalc() {
     if (!db) return
     if (wait || Object.keys(pend).length) return recalcSoon()
@@ -968,7 +983,7 @@ export function startPantry(D, Z, store) {
       for (const x of l.lines) if (x.m || (x.v && isGot(id, x))) keep[x.k] = x
       const lines = compute(l.sel, l.g, l.skip || [], id).map((x) => keep[x.k] || x)
       for (const k in keep) if (!lines.includes(keep[k])) lines.push(keep[k])
-      if (lines.map(lineSig).sort().join() === l.lines.map(lineSig).sort().join()) continue
+      if (listSig(lines) === listSig(l.lines)) continue
       putList(id, { ...l, lines })
       syncSoon()
       return // the next one is worked out after this one is saved, because lists share the stock
