@@ -19,3 +19,8 @@
 * Auth is a secret last path segment (`MCP_SECRET`, min 24 chars). Deploy with `--no-verify-jwt`.
 * Keep tool outputs compact (index lines, single recipe) – never dump the whole DB in one tool result.
 * The sous-chef guidance (formerly the chat's system prompt) lives in its `INSTRUCTIONS` constant.
+
+## 5. Pantry page (`/bens-playbook/pantry/`)
+* Second Vite page: `pantry/index.html` + `src/pantry/`. Plain DOM code, no React. Same login and session as the recipe site.
+* User data is in `pantry_docs` (`stock/<id>`, `lists/<id>`, one jsonb document each; deleted = `del: true`, rows are never removed). Products, recipe amounts, events and preps are in `app_data` (`pantry_items`, `pantry_shop`). None of it may enter the repo or the bundle.
+* Never change product ids: stock, lists and receipts hang on them.

@@ -75,6 +75,7 @@ const INSTRUCTIONS = `אתה עובד מול ספר המתכונים של בן (
 - עריכה: update_recipe. מחיקה: רק אחרי שבן אישר במפורש בשיחה, ואז delete_recipe עם confirm=true.
 - רשימת קניות: get_ingredients על המתכונים (או על תפריט האירוע), איחוד כמויות בעצמך, חלוקה למחלקות (ירקן, קצב, מקרר, יבשים), צ'קליסט.
 - גרסה מותאמת (טבעוני/ללא גלוטן וכו'): get_recipe, התאמה, הצג לבן, ושמור עם add_recipe רק אם ביקש.
+- מלאי וקניות: pantry_stock ו-pantry_lists מראים מה יש ומה חסר. pantry_set מעדכן כמות, רק כשבן מדווח או מבקש.
 - "תשמור את זה" על תשובה: saved_notes עם action=add. פתקים ישנים: saved_notes list.
 
 חסכון: אל תמשוך את כל המסד. חפש קודם, ואז פתח רק את המתכונים הרלוונטיים.`
@@ -180,7 +181,58 @@ const TOOLS = [
       ...recipeRef,
     } },
   },
+  {
+    name: 'pantry_stock',
+    description: 'המלאי של בן באתר המזווה (יבש וטרי): מזהה, מוצר, כמה יש, כמה רוצים, מחלקה. חובה query או filter, כדי לא למשוך הכול.',
+    inputSchema: { type: 'object', properties: {
+      query:  { type: 'string', description: 'חלק משם המוצר או מהמחלקה' },
+      filter: { type: 'string', enum: ['have', 'buy'], description: 'have = יש במלאי, buy = חסר או פחות מהרצוי' },
+    } },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'pantry_set',
+    description: 'עדכון כמות של מוצר קיים במזווה, לפי מזהה מ-pantry_stock. רק כשבן ביקש או דיווח על שינוי.',
+    inputSchema: { type: 'object', required: ['id', 'amount'], properties: {
+      id:     { type: 'string' },
+      amount: { type: 'number', minimum: 0, description: 'הכמות שיש עכשיו, ביחידה של המוצר. 0 = נגמר' },
+    } },
+  },
+  {
+    name: 'pantry_lists',
+    description: 'רשימות הקניות וההכנות לפי אירוע באתר המזווה. בלי id: שמות הרשימות. עם id: מה צריך לקנות ומה כבר נקנה, ומה סומן כמוכן.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } } },
+    annotations: { readOnlyHint: true },
+  },
 ]
+
+// ── Pantry (site page /pantry/) ──────────────────────────────────────────────
+// pantry_docs holds whole documents: stock/<id> overrides the starting product with the same id.
+// h: amount, 'y' = in stock without an amount, '' = unknown. t: wanted amount.
+// deno-lint-ignore no-explicit-any
+type Doc = Record<string, any>
+
+async function pantryDocs(kind: 'stock' | 'lists'): Promise<Record<string, Doc>> {
+  const { data, error } = await db.from('pantry_docs').select('path, data').like('path', `${kind}/%`).limit(1000)
+  if (error) throw new Error(error.message)
+  return Object.fromEntries((data ?? []).map(r => [r.path.slice(kind.length + 1), r.data as Doc]))
+}
+
+async function pantryStock(): Promise<Record<string, Doc>> {
+  const [{ data, error }, docs] = await Promise.all([
+    db.from('app_data').select('value').eq('key', 'pantry_items').maybeSingle(),
+    pantryDocs('stock'),
+  ])
+  if (error || !data) throw new Error(error?.message ?? 'המזווה עוד לא הועבר למסד')
+  const all: Record<string, Doc> = {}
+  for (const { id, ...item } of JSON.parse(data.value).items as Doc[]) all[id] = item
+  Object.assign(all, docs)
+  for (const id in all) if (all[id].del) delete all[id]
+  return all
+}
+
+const pantryLine = (id: string, x: Doc) =>
+  `[${id}] ${x.n}: ${x.h === 'y' ? 'יש, בלי כמות' : x.h === '' ? 'לא סומן' : `${x.h} ${x.u ?? ''}`.trim()}${x.t ? ` (רצוי ${x.t})` : ''} | ${x.c}`
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 type Recipe = {
@@ -424,6 +476,42 @@ async function callTool(name: string, a: any): Promise<string> {
       return ids.map(id => byId.get(id)).filter(Boolean).map(r => line(r!)).join('\n')
     }
   }
+
+  if (name === 'pantry_stock') {
+    const q = String(a.query ?? '').trim().toLowerCase()
+    if (!q && !a.filter) throw new Error('צריך query או filter')
+    const rows = Object.entries(await pantryStock()).filter(([, x]) => {
+      const amount = typeof x.h === 'number' ? x.h : null
+      if (a.filter === 'have' && !(x.h === 'y' || (amount ?? 0) > 0)) return false
+      if (a.filter === 'buy' && !(amount !== null && x.t > 0 && amount < x.t)) return false
+      return !q || `${x.n} ${x.c}`.toLowerCase().includes(q)
+    })
+    return rows.map(([id, x]) => pantryLine(id, x)).join('\n') || 'לא נמצא מוצר כזה במלאי'
+  }
+
+  if (name === 'pantry_set') {
+    const x = (await pantryStock())[a.id]
+    if (!x) throw new Error(`אין מוצר ${a.id}. המזהה מגיע מ-pantry_stock`)
+    if (typeof a.amount !== 'number' || !(a.amount >= 0)) throw new Error('amount חייב להיות מספר, 0 או יותר')
+    const data = { ...x, h: a.amount }
+    const { error } = await db.from('pantry_docs')
+      .upsert({ path: `stock/${a.id}`, data, updated_at: new Date().toISOString() }, { onConflict: 'path' })
+    if (error) throw new Error(error.message)
+    return `✅ ${pantryLine(a.id, data)} (היה: ${x.h === 'y' ? 'יש' : x.h === '' ? 'לא סומן' : x.h})`
+  }
+
+  if (name === 'pantry_lists') {
+    const lists = await pantryDocs('lists')
+    const live = Object.entries(lists).filter(([, l]) => Array.isArray(l.lines) && !l.del)
+    if (!a.id) return live.map(([id, l]) => `[${id}] ${l.n} | ${l.d || 'בלי תאריך'} | ${l.g} סועדים`).join('\n') || 'אין רשימות'
+    const l = live.find(([id]) => id === a.id)?.[1]
+    if (!l) throw new Error(`אין רשימה ${a.id}`)
+    const stock = await pantryDocs('stock')
+    const rows = l.lines.filter((x: Doc) => x.v)
+      .map((x: Doc) => `${stock[x.p]?.rc?.[a.id] || l.got?.[x.k] ? '✓' : '○'} ${x.n}: ${x.v} ${x.u}`)
+    return [`# ${l.n} | ${l.d || 'בלי תאריך'} | ${l.g} סועדים`, ...rows, `הכנות שסומנו כמוכנות: ${Object.keys(l.pd ?? {}).length}`].join('\n')
+  }
+
   throw new Error(`Unknown tool: ${name}`)
 }
 
